@@ -1,0 +1,6 @@
+{
+  "name": "شركة سُبُل للخدمات اللوجستية | Subul Logistics",
+  "description": "الموقع الرسمي المعاد تصميمه لشركة سُبُل للخدمات اللوجستية وإدارة المشتريات وسلاسل الإمداد في حضرموت، المكلا — مع بنر علوي متحرك وحاسبة تكاليف وبوابة طلب عروض الأسعار.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

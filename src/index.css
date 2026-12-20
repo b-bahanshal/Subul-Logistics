@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Cairo", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Arabic", "Cairo", system-ui, sans-serif;
+  --color-navy-950: #07131f;
+  --color-navy-900: #0b1b2b;
+  --color-navy-800: #13293f;
+  --color-navy-700: #1d3a56;
+  --color-crimson-700: #992618;
+  --color-crimson-600: #b83220;
+  --color-crimson-50: #fdf3f1;
+  --color-brass-600: #8f6b2e;
+  --color-brass-400: #c9a66b;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #f8fafc;
+    color: #0f172a;
+    overflow-x: clip;
+  }
+
+  html.dark {
+    background-color: #07131f;
+    color: #f1f5f9;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Smooth RTL & LTR marquee for header executive banner */
+@keyframes subul-marquee-rtl {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(50%, 0, 0);
+  }
+}
+
+@keyframes subul-marquee-ltr {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-subul-marquee {
+  display: flex;
+  width: max-content;
+  animation: subul-marquee-rtl 38s linear infinite;
+  will-change: transform;
+}
+
+[dir='ltr'] .animate-subul-marquee {
+  animation-name: subul-marquee-ltr;
+}
+
+.marquee-container:hover .animate-subul-marquee,
+.marquee-container:focus-within .animate-subul-marquee {
+  animation-play-state: paused;
+}
+
+/* Subtle architectural zoom drift on hero background */
+@keyframes subul-kenburns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.06) translate3d(-0.8%, -0.5%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+.animate-subul-kenburns {
+  animation: subul-kenburns 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes subul-slide-fade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-subul-slide-fade {
+  animation: subul-slide-fade 450ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-subul-marquee,
+  .animate-subul-kenburns,
+  .animate-subul-slide-fade {
+    animation: none !important;
+    transform: none !important;
+  }
+}

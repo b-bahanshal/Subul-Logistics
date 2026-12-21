@@ -4,17 +4,22 @@ import { MARQUEE_ANNOUNCEMENTS } from '../data/subulData';
 import { localizeCompany, MARQUEE_EN } from '../data/translations';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
+import subulMarkImg from '../assets/images/subul_mark.png';
 
 interface HeaderProps {
+  currentPage: 'home' | 'rfq';
   selectedCount: number;
   onNavigateRfq: () => void;
+  onNavigateHome: (sectionId?: string) => void;
   onOpenLogin: () => void;
   onOpenPortal: () => void;
 }
 
 export default function Header({
+  currentPage,
   selectedCount,
   onNavigateRfq,
+  onNavigateHome,
   onOpenLogin,
   onOpenPortal,
 }: HeaderProps) {
@@ -27,16 +32,16 @@ export default function Header({
 
   const navLinks = isEn
     ? [
-        { href: '#services', label: 'Services' },
-        { href: '#methodology', label: 'Process' },
-        { href: '#calculator', label: 'Estimator' },
-        { href: '#contact', label: 'Contact' },
+        { sectionId: 'services', label: 'Services' },
+        { sectionId: 'methodology', label: 'Process' },
+        { sectionId: 'calculator', label: 'Estimator' },
+        { sectionId: 'contact', label: 'Contact' },
       ]
     : [
-        { href: '#services', label: 'الخدمات' },
-        { href: '#methodology', label: 'منهجية العمل' },
-        { href: '#calculator', label: 'الحاسبة التقديرية' },
-        { href: '#contact', label: 'تواصل معنا' },
+        { sectionId: 'services', label: 'الخدمات' },
+        { sectionId: 'methodology', label: 'منهجية العمل' },
+        { sectionId: 'calculator', label: 'الحاسبة التقديرية' },
+        { sectionId: 'contact', label: 'تواصل معنا' },
       ];
 
   const portalLabel = user
@@ -53,7 +58,7 @@ export default function Header({
     <header className="sticky top-0 z-50 w-full bg-white/95 dark:bg-[#0B1B2B]/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800 transition-colors">
       {/* Slim Animated Executive Banner inside Header */}
       <div
-        className="marquee-container w-full h-8 bg-[#0B1B2B] dark:bg-[#07131F] text-slate-100 overflow-hidden flex items-center border-b border-[#C9A66B]/30"
+        className="marquee-container w-full h-8 bg-[#0B1B2B] dark:bg-[#07131F] text-slate-100 overflow-hidden flex items-center border-b border-[#C2410C]/50"
         aria-label={isEn ? 'Animated announcement banner' : 'شريط الإعلانات والخدمات المتحرك'}
       >
         <div className="animate-subul-marquee items-center text-[12px] font-medium tracking-wide">
@@ -81,17 +86,17 @@ export default function Header({
         {/* Zone 1: Brand wordmark + emblem */}
         <a
           href="#top"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateHome();
+          }}
           className="flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1B2B] dark:focus-visible:ring-white rounded-sm"
         >
           <span className="w-8 h-8 rounded bg-white p-0.5 flex items-center justify-center shrink-0">
             <img
-              src="/src/assets/images/subul_mark.png"
+              src={subulMarkImg}
               alt={company.name}
-              referrerPolicy="no-referrer"
               className="w-full h-full object-contain"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-              }}
             />
           </span>
           <span className="text-[15px] sm:text-[17px] font-bold text-[#0B1B2B] dark:text-white tracking-tight whitespace-nowrap shrink-0">
@@ -106,9 +111,13 @@ export default function Header({
         >
           {navLinks.map((link) => (
             <a
-              key={link.href}
-              href={link.href}
-              className="py-1 border-b-2 border-transparent hover:border-[#B83220] hover:text-[#0B1B2B] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1B2B] dark:focus-visible:ring-white rounded-sm"
+              key={link.sectionId}
+              href={`#${link.sectionId}`}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigateHome(link.sectionId);
+              }}
+              className="py-1 border-b-2 border-transparent hover:border-[#C2410C] hover:text-[#0B1B2B] dark:hover:text-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1B2B] dark:focus-visible:ring-white rounded-sm"
             >
               {link.label}
             </a>
@@ -116,7 +125,7 @@ export default function Header({
           <button
             type="button"
             onClick={user ? onOpenPortal : onOpenLogin}
-            className="py-1 border-b-2 border-transparent hover:border-[#B83220] text-[#0B1B2B] dark:text-white font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1B2B] dark:focus-visible:ring-white rounded-sm"
+            className="py-1 border-b-2 border-transparent hover:border-[#C2410C] text-[#0B1B2B] dark:text-white font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1B2B] dark:focus-visible:ring-white rounded-sm"
           >
             {portalLabel}
           </button>
@@ -153,7 +162,12 @@ export default function Header({
           <button
             type="button"
             onClick={onNavigateRfq}
-            className="hidden sm:inline-flex items-center justify-center h-9 px-4 text-xs sm:text-sm font-semibold text-white bg-[#B83220] hover:bg-[#992618] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B83220] focus-visible:ring-offset-2"
+            aria-current={currentPage === 'rfq' ? 'page' : undefined}
+            className={`hidden sm:inline-flex items-center justify-center h-9 px-4 text-xs sm:text-sm font-semibold text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2410C] focus-visible:ring-offset-2 ${
+              currentPage === 'rfq'
+                ? 'bg-[#9A3412] ring-1 ring-[#FB923C]/60'
+                : 'bg-[#C2410C] hover:bg-[#9A3412]'
+            }`}
           >
             <span>{ctaLabel}</span>
             {selectedCount > 0 && (
@@ -189,9 +203,13 @@ export default function Header({
           <nav className="flex flex-col space-y-1">
             {navLinks.map((link) => (
               <a
-                key={link.href}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
+                key={link.sectionId}
+                href={`#${link.sectionId}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setMobileMenuOpen(false);
+                  onNavigateHome(link.sectionId);
+                }}
                 className="px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-md transition-colors"
               >
                 {link.label}
@@ -221,7 +239,7 @@ export default function Header({
                 setMobileMenuOpen(false);
                 onNavigateRfq();
               }}
-              className="w-full inline-flex items-center justify-center px-4 py-3 text-sm font-semibold text-white bg-[#B83220] hover:bg-[#992618] rounded-md transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center px-4 py-3 text-sm font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-md transition-colors cursor-pointer"
             >
               <span>{ctaLabel}</span>
               {selectedCount > 0 && (

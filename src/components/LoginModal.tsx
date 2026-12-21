@@ -3,6 +3,7 @@ import { ShieldCheck, X } from 'lucide-react';
 import { localizeCompany } from '../data/translations';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
+import subulMarkImg from '../assets/images/subul_mark.png';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -52,9 +53,8 @@ export default function LoginModal({ isOpen, onClose, onSuccess }: LoginModalPro
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 bg-white rounded-md p-1.5 flex items-center justify-center shrink-0">
               <img
-                src="/src/assets/images/subul_mark.png"
+                src={subulMarkImg}
                 alt={company.name}
-                referrerPolicy="no-referrer"
                 className="w-full h-full object-contain"
               />
             </div>
@@ -143,7 +143,7 @@ export default function LoginModal({ isOpen, onClose, onSuccess }: LoginModalPro
             type="button"
             disabled={signingIn}
             onClick={handleGoogleLogin}
-            className="w-full h-12 inline-flex items-center justify-center gap-3 px-5 bg-[#0B1B2B] dark:bg-[#B83220] hover:bg-[#13293F] dark:hover:bg-[#992618] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-md transition-colors cursor-pointer"
+            className="w-full h-12 inline-flex items-center justify-center gap-3 px-5 bg-[#0B1B2B] dark:bg-[#C2410C] hover:bg-[#13293F] dark:hover:bg-[#9A3412] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-md transition-colors cursor-pointer"
           >
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path

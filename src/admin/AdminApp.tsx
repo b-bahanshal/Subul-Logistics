@@ -31,6 +31,13 @@ import { PreferencesProvider, usePreferences } from '../context/PreferencesConte
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { COMPANY_INFO } from '../data/subulData';
 import { localizeCompany } from '../data/translations';
+import subulMarkImg from '../assets/images/subul_mark.png';
+import OfficialInvoiceModal, {
+  formatInvoiceDate,
+  type InvoiceData,
+} from '../components/OfficialInvoiceModal';
+
+const HOME_URL = import.meta.env.BASE_URL || '/';
 
 type RfqStatus = 'submitted' | 'in_review' | 'quoted' | 'closed';
 type AdminSection = 'overview' | 'requests' | 'clients';
@@ -128,9 +135,8 @@ function AdminLoginScreen() {
         <div className="bg-[#0B1B2B] dark:bg-[#07131F] px-6 py-6 border-b border-[#C9A66B]/30 flex items-center gap-3.5">
           <div className="w-10 h-10 bg-white rounded-md p-1.5 flex items-center justify-center shrink-0">
             <img
-              src="/src/assets/images/subul_mark.png"
+              src={subulMarkImg}
               alt={company.name}
-              referrerPolicy="no-referrer"
               className="w-full h-full object-contain"
             />
           </div>
@@ -162,7 +168,7 @@ function AdminLoginScreen() {
             type="button"
             disabled={signingIn}
             onClick={signInWithGoogle}
-            className="w-full h-12 inline-flex items-center justify-center gap-3 px-5 bg-[#0B1B2B] dark:bg-[#B83220] hover:bg-[#13293F] dark:hover:bg-[#992618] disabled:opacity-60 text-white text-sm font-semibold rounded-md transition-colors cursor-pointer"
+            className="w-full h-12 inline-flex items-center justify-center gap-3 px-5 bg-[#0B1B2B] dark:bg-[#C2410C] hover:bg-[#13293F] dark:hover:bg-[#9A3412] disabled:opacity-60 text-white text-sm font-semibold rounded-md transition-colors cursor-pointer"
           >
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -183,7 +189,7 @@ function AdminLoginScreen() {
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-center">
             <a
-              href="/"
+              href={HOME_URL}
               className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-[#0B1B2B] dark:hover:text-white transition-colors"
             >
               {isEn ? 'Go to public website →' : 'الانتقال إلى الصفحة الرئيسية للعملاء ←'}
@@ -223,12 +229,12 @@ function AccessDeniedScreen() {
           <button
             type="button"
             onClick={signOutUser}
-            className="w-full sm:w-auto px-5 py-2.5 text-sm font-semibold text-white bg-[#0B1B2B] dark:bg-[#B83220] hover:bg-[#13293F] rounded-md transition-colors cursor-pointer"
+            className="w-full sm:w-auto px-5 py-2.5 text-sm font-semibold text-white bg-[#0B1B2B] dark:bg-[#C2410C] hover:bg-[#13293F] dark:hover:bg-[#9A3412] rounded-md transition-colors cursor-pointer"
           >
             {isEn ? 'Sign Out' : 'تسجيل الخروج'}
           </button>
           <a
-            href="/"
+            href={HOME_URL}
             className="w-full sm:w-auto px-5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-md transition-colors"
           >
             {isEn ? 'Return to Website' : 'العودة إلى الموقع'}
@@ -260,6 +266,7 @@ function AdminDashboardShell() {
   const [editNote, setEditNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [activeInvoice, setActiveInvoice] = useState<InvoiceData | null>(null);
 
   const statusLabel = (st: RfqStatus) => (isEn ? STATUS_META[st].en : STATUS_META[st].ar);
 
@@ -345,6 +352,20 @@ function AdminDashboardShell() {
     setEditNote(record.adminNote);
     setConfirmDeleteId(null);
     setFeedbackMsg('');
+  };
+
+  const openInvoiceCopy = (record: AdminRfqRecord) => {
+    setActiveInvoice({
+      refCode: record.refCode,
+      issueDate: formatInvoiceDate(record.createdAt?.toDate ? record.createdAt.toDate() : null),
+      clientName: record.clientName,
+      contact: record.contact,
+      location: record.location,
+      budget: record.budget,
+      details: record.details,
+      serviceTitles: record.serviceTitles,
+      adminNote: record.adminNote,
+    });
   };
 
   const handleSaveRfqUpdate = async () => {
@@ -473,8 +494,11 @@ function AdminDashboardShell() {
     const a = document.createElement('a');
     a.href = url;
     a.download = `subul-rfq-export-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   if (!authReady) {
@@ -519,9 +543,8 @@ function AdminDashboardShell() {
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-8 h-8 bg-white rounded-md p-1 flex items-center justify-center shrink-0">
             <img
-              src="/src/assets/images/subul_mark.png"
+              src={subulMarkImg}
               alt={COMPANY_INFO.nameAr}
-              referrerPolicy="no-referrer"
               className="w-full h-full object-contain"
             />
           </div>
@@ -589,7 +612,7 @@ function AdminDashboardShell() {
           <span>{isEn ? 'Sign Out' : 'تسجيل الخروج'}</span>
         </button>
         <a
-          href="/"
+          href={HOME_URL}
           className="w-full flex items-center justify-center gap-1.5 text-[11px] text-slate-400 hover:text-[#E5C890] transition-colors"
         >
           <span>{isEn ? 'Open public site' : 'فتح صفحة الموقع العامة'}</span>
@@ -666,7 +689,7 @@ function AdminDashboardShell() {
                 type="button"
                 onClick={handleExportCsv}
                 disabled={filteredRequests.length === 0}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-white bg-[#0B1B2B] dark:bg-[#B83220] hover:bg-[#13293F] dark:hover:bg-[#992618] disabled:opacity-50 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-white bg-[#0B1B2B] dark:bg-[#C2410C] hover:bg-[#13293F] dark:hover:bg-[#9A3412] disabled:opacity-50 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{isEn ? 'Export CSV' : 'تصدير CSV'}</span>
@@ -790,7 +813,7 @@ function AdminDashboardShell() {
                   <button
                     type="button"
                     onClick={() => setSection('requests')}
-                    className="text-xs font-semibold text-[#B83220] dark:text-[#F07A67] hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline cursor-pointer"
                   >
                     {isEn ? 'View all requests →' : 'عرض جميع الطلبات ←'}
                   </button>
@@ -904,7 +927,7 @@ function AdminDashboardShell() {
                       onClick={() => setStatusFilter(st)}
                       className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         statusFilter === st
-                          ? 'bg-[#0B1B2B] dark:bg-[#B83220] text-white'
+                          ? 'bg-[#0B1B2B] dark:bg-[#C2410C] text-white'
                           : 'bg-white dark:bg-[#0D1E30] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -969,13 +992,23 @@ function AdminDashboardShell() {
                               {formatDate(req.createdAt)}
                             </td>
                             <td className="py-3 px-4 whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => openRfqDrawer(req)}
-                                className="text-xs font-semibold text-[#B83220] dark:text-[#F07A67] hover:underline cursor-pointer"
-                              >
-                                {isEn ? 'Manage' : 'إدارة ومتابعة'}
-                              </button>
+                              <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => openInvoiceCopy(req)}
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B1B2B] dark:text-slate-200 hover:text-[#C2410C] dark:hover:text-[#FB923C] cursor-pointer"
+                                >
+                                  <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{isEn ? 'Invoice' : 'الفاتورة'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openRfqDrawer(req)}
+                                  className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline cursor-pointer"
+                                >
+                                  {isEn ? 'Manage' : 'إدارة ومتابعة'}
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -1098,6 +1131,17 @@ function AdminDashboardShell() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              <button
+                type="button"
+                onClick={() => openInvoiceCopy(activeRfq)}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold text-[#C2410C] dark:text-[#FB923C] bg-[#FFF7ED] dark:bg-[#271509] border border-[#FED7AA] dark:border-[#7C2D12] hover:bg-[#FFEDD5] dark:hover:bg-[#381D0C] rounded-md transition-colors cursor-pointer"
+              >
+                <FileText className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {isEn ? 'View / Print Admin Invoice Copy' : 'عرض / طباعة نسخة الفاتورة للمشرف'}
+                </span>
+              </button>
+
               <dl className="grid grid-cols-2 gap-4 text-xs border-b border-slate-100 dark:border-slate-800 pb-5">
                 <div>
                   <dt className="text-slate-400">{isEn ? 'Email' : 'البريد الإلكتروني'}</dt>
@@ -1186,7 +1230,7 @@ function AdminDashboardShell() {
                   type="button"
                   disabled={saving}
                   onClick={handleSaveRfqUpdate}
-                  className="w-full py-2.5 text-sm font-semibold text-white bg-[#0B1B2B] dark:bg-[#B83220] hover:bg-[#13293F] dark:hover:bg-[#992618] disabled:opacity-50 rounded-md transition-colors cursor-pointer"
+                  className="w-full py-2.5 text-sm font-semibold text-white bg-[#0B1B2B] dark:bg-[#C2410C] hover:bg-[#13293F] dark:hover:bg-[#9A3412] disabled:opacity-50 rounded-md transition-colors cursor-pointer"
                 >
                   {saving ? (isEn ? 'Saving...' : 'جارٍ الحفظ...') : isEn ? 'Save Updates' : 'حفظ التحديثات'}
                 </button>
@@ -1230,6 +1274,12 @@ function AdminDashboardShell() {
           </div>
         </div>
       )}
+
+      <OfficialInvoiceModal
+        invoice={activeInvoice}
+        copyType="admin"
+        onClose={() => setActiveInvoice(null)}
+      />
     </div>
   );
 }

@@ -9,10 +9,14 @@ import {
   where,
   type Timestamp,
 } from 'firebase/firestore';
-import { LogOut, RefreshCw, Trash2, X } from 'lucide-react';
+import { FileText, LogOut, RefreshCw, Trash2, X } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
+import OfficialInvoiceModal, {
+  formatInvoiceDate,
+  type InvoiceData,
+} from './OfficialInvoiceModal';
 
 export type RfqStatus = 'submitted' | 'in_review' | 'quoted' | 'closed';
 
@@ -78,6 +82,7 @@ export default function ClientPortalModal({
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [activeInvoice, setActiveInvoice] = useState<InvoiceData | null>(null);
 
   const [displayName, setDisplayName] = useState('');
   const [organization, setOrganization] = useState('');
@@ -235,7 +240,7 @@ export default function ClientPortalModal({
               onClick={() => setActiveTab('requests')}
               className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'requests'
-                  ? 'bg-[#0B1B2B] dark:bg-[#B83220] text-white'
+                  ? 'bg-[#0B1B2B] dark:bg-[#C2410C] text-white'
                   : 'text-slate-600 dark:text-slate-300 hover:text-[#0B1B2B] dark:hover:text-white'
               }`}
             >
@@ -246,7 +251,7 @@ export default function ClientPortalModal({
               onClick={() => setActiveTab('profile')}
               className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'profile'
-                  ? 'bg-[#0B1B2B] dark:bg-[#B83220] text-white'
+                  ? 'bg-[#0B1B2B] dark:bg-[#C2410C] text-white'
                   : 'text-slate-600 dark:text-slate-300 hover:text-[#0B1B2B] dark:hover:text-white'
               }`}
             >
@@ -333,7 +338,7 @@ export default function ClientPortalModal({
                               <button
                                 type="button"
                                 onClick={() => handleDeleteRequest(req)}
-                                className="p-1.5 text-slate-400 hover:text-[#B83220] dark:hover:text-[#F07A67] transition-colors cursor-pointer"
+                                className="p-1.5 text-slate-400 hover:text-[#C2410C] dark:hover:text-[#FB923C] transition-colors cursor-pointer"
                                 aria-label={
                                   isEn ? `Delete ${req.refCode}` : `حذف الطلب ${req.refCode}`
                                 }
@@ -359,12 +364,37 @@ export default function ClientPortalModal({
 
                         {req.adminNote && (
                           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-200">
-                            <span className="font-semibold text-[#B83220] dark:text-[#F07A67]">
+                            <span className="font-semibold text-[#C2410C] dark:text-[#FB923C]">
                               {isEn ? 'Subul Response: ' : 'رد شركة سُبُل: '}
                             </span>
                             <span>{req.adminNote}</span>
                           </div>
                         )}
+
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveInvoice({
+                                refCode: req.refCode,
+                                issueDate: formatInvoiceDate(
+                                  req.createdAt?.toDate ? req.createdAt.toDate() : null
+                                ),
+                                clientName: req.clientName,
+                                contact: req.contact,
+                                location: req.location,
+                                budget: req.budget,
+                                details: req.details,
+                                serviceTitles: req.serviceTitles,
+                                adminNote: req.adminNote,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] border border-[#C2410C]/30 dark:border-[#FB923C]/40 hover:bg-[#FFF7ED] dark:hover:bg-[#271509] rounded-md transition-colors cursor-pointer"
+                          >
+                            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{isEn ? 'View Official Invoice' : 'عرض / طباعة الفاتورة'}</span>
+                          </button>
+                        </div>
                       </article>
                     );
                   })}
@@ -426,7 +456,7 @@ export default function ClientPortalModal({
               <button
                 type="submit"
                 disabled={profileSaving}
-                className="px-6 py-2.5 text-sm font-semibold text-white bg-[#0B1B2B] dark:bg-[#B83220] hover:bg-[#13293F] dark:hover:bg-[#992618] disabled:opacity-50 rounded-md transition-colors cursor-pointer"
+                className="px-6 py-2.5 text-sm font-semibold text-white bg-[#0B1B2B] dark:bg-[#C2410C] hover:bg-[#13293F] dark:hover:bg-[#9A3412] disabled:opacity-50 rounded-md transition-colors cursor-pointer"
               >
                 {profileSaving
                   ? isEn
@@ -440,6 +470,12 @@ export default function ClientPortalModal({
           )}
         </div>
       </div>
+
+      <OfficialInvoiceModal
+        invoice={activeInvoice}
+        copyType="client"
+        onClose={() => setActiveInvoice(null)}
+      />
     </div>
   );
 }

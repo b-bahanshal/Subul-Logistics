@@ -8,9 +8,10 @@
   --color-navy-900: #0b1b2b;
   --color-navy-800: #13293f;
   --color-navy-700: #1d3a56;
-  --color-crimson-700: #992618;
-  --color-crimson-600: #b83220;
-  --color-crimson-50: #fdf3f1;
+  --color-brand-orange: #c2410c;
+  --color-brand-orange-dark: #9a3412;
+  --color-brand-orange-light: #fb923c;
+  --color-brand-orange-soft: #fff7ed;
   --color-brass-600: #8f6b2e;
   --color-brass-400: #c9a66b;
 }
@@ -118,3 +119,43 @@
     transform: none !important;
   }
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #subul-printable-invoice,
+  #subul-printable-invoice * {
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #subul-printable-invoice {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 8mm !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
+

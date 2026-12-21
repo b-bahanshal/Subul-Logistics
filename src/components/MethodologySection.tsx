@@ -20,7 +20,7 @@ export default function MethodologySection() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10 border-b border-white/15">
           <div className="max-w-2xl space-y-2.5">
-            <p className="text-xs font-semibold text-[#E5C890] tracking-wide">
+            <p className="text-xs font-semibold text-[#FB923C] tracking-wide">
               {isEn ? 'Standard Operating Procedure' : 'إجراءات التشغيل القياسية'}
             </p>
             <h2 className="text-2xl sm:text-4xl font-bold text-white tracking-tight">
@@ -37,7 +37,7 @@ export default function MethodologySection() {
 
           <a
             href="#calculator"
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#E5C890] hover:text-white transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 text-sm font-medium text-[#FB923C] hover:text-white transition-colors whitespace-nowrap shrink-0"
           >
             <span>{isEn ? 'Open Cost Estimator' : 'انتقل إلى حاسبة التكاليف التقديرية'}</span>
             <ActionArrow className="w-4 h-4" aria-hidden="true" />
@@ -61,14 +61,14 @@ export default function MethodologySection() {
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`text-2xl font-bold tabular-nums ${
-                      isActive ? 'text-[#E5C890]' : 'text-slate-400'
+                      isActive ? 'text-[#FB923C]' : 'text-slate-400'
                     }`}
                   >
                     {step.number}
                   </span>
                   <span
                     className={`h-[2px] w-8 transition-colors ${
-                      isActive ? 'bg-[#C9A66B]' : 'bg-white/15'
+                      isActive ? 'bg-[#C2410C]' : 'bg-white/15'
                     }`}
                     aria-hidden="true"
                   />
@@ -88,7 +88,7 @@ export default function MethodologySection() {
 
         <div className="mt-8 pt-6 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="text-xs text-[#E5C890] font-medium tabular-nums">
+            <div className="text-xs text-[#FB923C] font-medium tabular-nums">
               {isEn
                 ? `Selected Stage · ${currentStep.number} of 05`
                 : `المرحلة المختارة · ${currentStep.number} من 05`}

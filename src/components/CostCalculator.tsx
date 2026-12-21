@@ -153,7 +153,7 @@ export default function CostCalculator({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-slate-200 dark:border-slate-800">
           <div className="max-w-2xl space-y-2.5">
-            <p className="text-xs font-semibold text-[#B83220] dark:text-[#F07A67] tracking-wide">
+            <p className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] tracking-wide">
               {isEn ? 'Instant Planning Tool' : 'أداة التقدير المبدئي'}
             </p>
             <h2 className="text-2xl sm:text-4xl font-bold text-[#0B1B2B] dark:text-white tracking-tight">
@@ -182,7 +182,7 @@ export default function CostCalculator({
                   onClick={() => onChangeCurrency(code)}
                   className={`px-3.5 py-2 text-xs font-semibold rounded transition-colors whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-[#0B1B2B] dark:bg-[#B83220] text-white'
+                      ? 'bg-[#0B1B2B] dark:bg-[#C2410C] text-white'
                       : 'text-slate-600 dark:text-slate-300 hover:text-[#0B1B2B] dark:hover:text-white'
                   }`}
                 >
@@ -332,7 +332,7 @@ export default function CostCalculator({
                       type="checkbox"
                       checked={opt.checked}
                       onChange={(e) => opt.onChange(e.target.checked)}
-                      className="w-4 h-4 accent-[#0B1B2B] dark:accent-[#B83220] shrink-0"
+                      className="w-4 h-4 accent-[#C2410C] shrink-0"
                     />
                     <span className="leading-snug">{opt.label}</span>
                   </label>
@@ -388,7 +388,7 @@ export default function CostCalculator({
                   <dt className="text-slate-600 dark:text-slate-300">
                     {isEn ? 'Urgent Priority Fee (18%)' : 'أولوية التنفيذ المستعجلة (18%)'}
                   </dt>
-                  <dd className="font-semibold text-[#B83220] dark:text-[#F07A67] tabular-nums">
+                  <dd className="font-semibold text-[#C2410C] dark:text-[#FB923C] tabular-nums">
                     {formatMoney(calculation.urgentFeeUsd, currency, isEn)}
                   </dd>
                 </div>
@@ -405,7 +405,7 @@ export default function CostCalculator({
                   style={{ width: `${calculation.shares.shipping}%` }}
                 />
                 <div
-                  className="bg-[#B83220] h-full"
+                  className="bg-[#C2410C] h-full"
                   style={{ width: `${calculation.shares.procurement}%` }}
                 />
                 <div
@@ -429,7 +429,7 @@ export default function CostCalculator({
             <button
               type="button"
               onClick={handleApply}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#B83220] hover:bg-[#992618] rounded-md transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-md transition-colors cursor-pointer"
             >
               <span>
                 {isEn ? 'Apply Estimate to Official RFQ' : 'اعتماد التقدير في طلب عرض سعر رسمي'}

@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'l
 import { HERO_SLIDES, PERFORMANCE_METRICS } from '../data/subulData';
 import { HERO_SLIDES_EN, PERFORMANCE_METRICS_EN } from '../data/translations';
 import { usePreferences } from '../context/PreferencesContext';
+import subulHeroPortImg from '../assets/images/subul_hero_port.jpg';
 
 interface HeroBannerProps {
   onNavigateRfq: () => void;
@@ -38,13 +39,12 @@ export default function HeroBanner({ onNavigateRfq }: HeroBannerProps) {
         onMouseLeave={() => setIsPaused(false)}
       >
         <img
-          src="/src/assets/images/subul_hero_port.jpg"
+          src={subulHeroPortImg}
           alt={
             isEn
               ? 'Subul Logistics port and warehouse operations hub'
               : 'مركز شركة سُبُل للخدمات اللوجستية وميناء ومستودعات الإمداد'
           }
-          referrerPolicy="no-referrer"
           className={`absolute inset-0 w-full h-full object-cover object-center opacity-55 ${
             isPaused ? '' : 'animate-subul-kenburns'
           }`}
@@ -68,7 +68,7 @@ export default function HeroBanner({ onNavigateRfq }: HeroBannerProps) {
             key={`${currentSlide.id}-${isEn ? 'en' : 'ar'}`}
             className="max-w-3xl space-y-5 animate-subul-slide-fade"
           >
-            <p className="text-xs sm:text-sm font-medium text-[#E5C890] tracking-wide">
+            <p className="text-xs sm:text-sm font-semibold text-[#FB923C] tracking-wide">
               {currentSlide.eyebrow}
               {!isEn && (
                 <>
@@ -97,7 +97,7 @@ export default function HeroBanner({ onNavigateRfq }: HeroBannerProps) {
                 <button
                   type="button"
                   onClick={onNavigateRfq}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#B83220] hover:bg-[#992618] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>{currentSlide.ctaLabel}</span>
                   <ActionArrow className="w-4 h-4" aria-hidden="true" />
@@ -105,7 +105,7 @@ export default function HeroBanner({ onNavigateRfq }: HeroBannerProps) {
               ) : (
                 <a
                   href={currentSlide.targetHref}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#B83220] hover:bg-[#992618] rounded-md transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-md transition-colors whitespace-nowrap shrink-0"
                 >
                   <span>{currentSlide.ctaLabel}</span>
                   <ActionArrow className="w-4 h-4" aria-hidden="true" />
@@ -137,13 +137,13 @@ export default function HeroBanner({ onNavigateRfq }: HeroBannerProps) {
                       isActive ? 'text-white font-semibold' : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    <span className={`tabular-nums ${isActive ? 'text-[#E5C890]' : 'text-slate-500'}`}>
+                    <span className={`tabular-nums ${isActive ? 'text-[#FB923C]' : 'text-slate-500'}`}>
                       0{idx + 1}
                     </span>
                     <span className="hidden sm:inline">{slide.eyebrow}</span>
                     <span
                       className={`block h-[2px] w-6 sm:w-8 transition-colors ${
-                        isActive ? 'bg-[#C9A66B]' : 'bg-white/20 group-hover:bg-white/40'
+                        isActive ? 'bg-[#C2410C]' : 'bg-white/20 group-hover:bg-white/40'
                       }`}
                       aria-hidden="true"
                     />

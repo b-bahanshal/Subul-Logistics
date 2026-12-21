@@ -72,7 +72,7 @@ export default function ServicesSection({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-slate-200 dark:border-slate-800">
           <div className="max-w-2xl space-y-2.5">
-            <p className="text-xs font-semibold text-[#B83220] dark:text-[#F07A67] tracking-wide">
+            <p className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] tracking-wide">
               {isEn ? 'Approved Service Portfolio' : 'دليل الخدمات المعتمدة'}
             </p>
             <h2 className="text-2xl sm:text-4xl font-bold text-[#0B1B2B] dark:text-white tracking-tight">
@@ -95,7 +95,7 @@ export default function ServicesSection({
             >
               <span>{isEn ? 'Continue to Quote' : 'متابعة طلب العرض'}</span>
               <span
-                className={`${isEn ? 'ml-1.5' : 'mr-1.5'} tabular-nums text-[#B83220] dark:text-[#F07A67]`}
+                className={`${isEn ? 'ml-1.5' : 'mr-1.5'} tabular-nums text-[#C2410C] dark:text-[#FB923C]`}
               >
                 ({selectedServiceIds.length})
               </span>
@@ -120,7 +120,7 @@ export default function ServicesSection({
                 onClick={() => setActiveCategory(cat.id)}
                 className={`px-4 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? 'bg-[#0B1B2B] dark:bg-[#B83220] text-white'
+                    ? 'bg-[#0B1B2B] dark:bg-[#C2410C] text-white'
                     : 'bg-transparent text-slate-600 dark:text-slate-300 hover:text-[#0B1B2B] dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
                 }`}
               >
@@ -139,14 +139,14 @@ export default function ServicesSection({
                 key={service.id}
                 className={`p-6 sm:p-8 flex flex-col justify-between transition-colors ${
                   isSelected
-                    ? 'bg-[#FDF3F1]/60 dark:bg-[#2A1614]'
+                    ? 'bg-[#FFF7ED]/80 dark:bg-[#271509]'
                     : 'bg-white dark:bg-[#0D1E30] hover:bg-slate-50/70 dark:hover:bg-[#11263B]'
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                      <span className="font-semibold text-[#B83220] dark:text-[#F07A67] tabular-nums">
+                      <span className="font-semibold text-[#C2410C] dark:text-[#FB923C] tabular-nums">
                         {service.index}.
                       </span>
                       <span aria-hidden="true">·</span>
@@ -176,8 +176,8 @@ export default function ServicesSection({
                     onClick={() => onToggleService(service.id)}
                     className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isSelected
-                        ? 'bg-[#0B1B2B] dark:bg-[#B83220] text-white hover:bg-[#13293F] dark:hover:bg-[#992618]'
-                        : 'bg-white dark:bg-transparent text-[#0B1B2B] dark:text-slate-100 border border-slate-300 dark:border-slate-600 hover:border-[#B83220] hover:text-[#B83220] dark:hover:border-[#F07A67] dark:hover:text-[#F07A67]'
+                        ? 'bg-[#0B1B2B] dark:bg-[#C2410C] text-white hover:bg-[#13293F] dark:hover:bg-[#9A3412]'
+                        : 'bg-white dark:bg-transparent text-[#0B1B2B] dark:text-slate-100 border border-slate-300 dark:border-slate-600 hover:border-[#C2410C] hover:text-[#C2410C] dark:hover:border-[#FB923C] dark:hover:text-[#FB923C]'
                     }`}
                   >
                     {isSelected ? (

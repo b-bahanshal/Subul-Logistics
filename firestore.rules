@@ -28,10 +28,16 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isSuperAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'b.a.o.a.2000.b.a.o.a@gmail.com';
+    }
+
     function isAdmin() {
       return isVerifiedUser() && (
         request.auth.token.email == 'b.a.o.a.2000.b.a.o.a@gmail.com' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/adminEmails/$(request.auth.token.email.lower()))
       );
     }
 
@@ -40,7 +46,7 @@ service cloud.firestore {
     }
 
     function isValidEmailString(value) {
-      return value is string && value.size() >= 3 && value.size() <= 200 && value.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+      return value is string && value.size() >= 3 && value.size() <= 200 && value.matches('^[^@\\s/]+@[^@\\s/]+\\.[^@\\s/]+$');
     }
 
     function isValidServiceTitles(listVal) {
@@ -124,10 +130,47 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
+    function isValidAdminEmailInvite(data) {
+      return data.keys().hasAll([
+        'email',
+        'label',
+        'addedBy',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'email',
+        'label',
+        'addedBy',
+        'createdAt'
+      ]) &&
+      isValidEmailString(data.email) &&
+      data.email == data.email.lower() &&
+      data.label is string && data.label.size() <= 100 &&
+      isValidEmailString(data.addedBy) &&
+      data.createdAt is timestamp;
+    }
+
     // Read-only admin marker collection (never client-writable)
     match /admins/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list, create, update, delete: if false;
+    }
+
+    // Authorized admin emails managed strictly by Super Admin
+    match /adminEmails/{emailId} {
+      allow get: if isValidEmailString(emailId) && (
+        (isVerifiedUser() && emailId == request.auth.token.email.lower()) ||
+        isSuperAdmin()
+      );
+      allow list: if isSuperAdmin();
+      allow create: if isValidEmailString(emailId) &&
+        isSuperAdmin() &&
+        isValidAdminEmailInvite(incoming()) &&
+        incoming().email == emailId &&
+        incoming().addedBy == request.auth.token.email &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidEmailString(emailId) && isSuperAdmin();
     }
 
     // Private User Profiles (PII isolated to owner or admin)

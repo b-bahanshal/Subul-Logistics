@@ -159,6 +159,40 @@
         }
       },
       "required": ["uid"]
+    },
+    "AdminEmailInvite": {
+      "title": "AdminEmailInvite",
+      "description": "Authorized administrator email added exclusively by the Super Admin.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200,
+          "pattern": "^[^@\\s/]+@[^@\\s/]+\\.[^@\\s/]+$",
+          "description": "Lowercase verified Google email address granted admin access."
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional display name or role title for the admin."
+        },
+        "addedBy": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200,
+          "pattern": "^[^@\\s/]+@[^@\\s/]+\\.[^@\\s/]+$",
+          "description": "Verified email address of the Super Admin who granted access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "label", "addedBy", "createdAt"]
     }
   },
   "firestore": {
@@ -173,6 +207,10 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminMarker" },
       "description": "Admin role marker collection; client writes are denied."
+    },
+    "/adminEmails/{emailId}": {
+      "schema": { "$ref": "#/entities/AdminEmailInvite" },
+      "description": "Authorized admin emails managed strictly by the Super Admin."
     }
   }
 }

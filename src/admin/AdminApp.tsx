@@ -7,10 +7,13 @@ import {
   limit,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   type Timestamp,
 } from 'firebase/firestore';
 import {
+  Check,
+  Copy,
   Download,
   ExternalLink,
   FileText,
@@ -21,12 +24,14 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Sun,
   Trash2,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
-import { AuthProvider, useAuth } from '../context/AuthContext';
+import { AuthProvider, BOOTSTRAPPED_ADMIN_EMAIL, useAuth } from '../context/AuthContext';
 import { PreferencesProvider, usePreferences } from '../context/PreferencesContext';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { COMPANY_INFO } from '../data/subulData';
@@ -40,7 +45,14 @@ import OfficialInvoiceModal, {
 const HOME_URL = import.meta.env.BASE_URL || '/';
 
 type RfqStatus = 'submitted' | 'in_review' | 'quoted' | 'closed';
-type AdminSection = 'overview' | 'requests' | 'clients';
+type AdminSection = 'overview' | 'requests' | 'clients' | 'admins';
+
+interface AdminInviteRecord {
+  email: string;
+  label: string;
+  addedBy: string;
+  createdAt?: Timestamp | null;
+}
 
 interface AdminRfqRecord {
   id: string;
@@ -246,16 +258,23 @@ function AccessDeniedScreen() {
 }
 
 function AdminDashboardShell() {
-  const { authReady, user, isAdmin, signOutUser } = useAuth();
+  const { authReady, user, isAdmin, isSuperAdmin, signOutUser } = useAuth();
   const { isDark, isEn, toggleTheme, toggleLang } = usePreferences();
   const [section, setSection] = useState<AdminSection>('overview');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [requests, setRequests] = useState<AdminRfqRecord[]>([]);
   const [clients, setClients] = useState<AdminClientRecord[]>([]);
+  const [adminInvites, setAdminInvites] = useState<AdminInviteRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState('');
+
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminLabel, setNewAdminLabel] = useState('');
+  const [addingAdmin, setAddingAdmin] = useState(false);
+  const [confirmRevokeEmail, setConfirmRevokeEmail] = useState<string | null>(null);
+  const [copiedAdminLink, setCopiedAdminLink] = useState(false);
 
   const [rfqSearch, setRfqSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | RfqStatus>('all');
@@ -275,9 +294,12 @@ function AdminDashboardShell() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const [rfqSnap, clientsSnap] = await Promise.all([
+      const [rfqSnap, clientsSnap, invitesSnap] = await Promise.all([
         getDocs(query(collection(db, 'rfqRequests'), limit(100))),
         getDocs(query(collection(db, 'userProfiles'), limit(100))),
+        isSuperAdmin
+          ? getDocs(query(collection(db, 'adminEmails'), limit(50)))
+          : Promise.resolve(null),
       ]);
 
       const loadedRfqs: AdminRfqRecord[] = rfqSnap.docs.map((d) => {
@@ -319,6 +341,20 @@ function AdminDashboardShell() {
       });
       loadedClients.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
       setClients(loadedClients);
+
+      if (invitesSnap) {
+        const loadedInvites: AdminInviteRecord[] = invitesSnap.docs.map((d) => {
+          const data = d.data();
+          return {
+            email: String(data.email ?? d.id),
+            label: String(data.label ?? ''),
+            addedBy: String(data.addedBy ?? ''),
+            createdAt: data.createdAt ?? null,
+          };
+        });
+        loadedInvites.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+        setAdminInvites(loadedInvites);
+      }
     } catch (error) {
       setErrorMsg(
         isEn
@@ -333,7 +369,7 @@ function AdminDashboardShell() {
     } finally {
       setLoading(false);
     }
-  }, [user, isAdmin, isEn]);
+  }, [user, isAdmin, isSuperAdmin, isEn]);
 
   useEffect(() => {
     if (authReady && user && isAdmin) {
@@ -419,6 +455,123 @@ function AdminDashboardShell() {
       } catch {
         // Logged
       }
+    }
+  };
+
+  const handleAddAdminEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !isSuperAdmin || !user.email) return;
+
+    const normalizedEmail = newAdminEmail.trim().toLowerCase().slice(0, 200);
+    const safeLabel = newAdminLabel.trim().slice(0, 100);
+    const emailPattern = /^[^@\s/]+@[^@\s/]+\.[^@\s/]+$/;
+
+    setErrorMsg('');
+    setFeedbackMsg('');
+
+    if (!emailPattern.test(normalizedEmail)) {
+      setErrorMsg(
+        isEn
+          ? 'Please enter a valid Google email address.'
+          : 'يرجى إدخال بريد إلكتروني صحيح (حساب Google).'
+      );
+      return;
+    }
+
+    if (normalizedEmail === BOOTSTRAPPED_ADMIN_EMAIL) {
+      setErrorMsg(
+        isEn
+          ? 'This email is already the primary Super Admin.'
+          : 'هذا البريد هو بالفعل المالك الرئيسي للوحة التحكم.'
+      );
+      return;
+    }
+
+    if (adminInvites.some((a) => a.email === normalizedEmail)) {
+      setErrorMsg(
+        isEn
+          ? 'This email already has admin access.'
+          : 'هذا البريد يمتلك صلاحية الدخول مسبقاً.'
+      );
+      return;
+    }
+
+    setAddingAdmin(true);
+    const path = `adminEmails/${normalizedEmail}`;
+    try {
+      await setDoc(doc(db, 'adminEmails', normalizedEmail), {
+        email: normalizedEmail,
+        label: safeLabel,
+        addedBy: user.email.slice(0, 200),
+        createdAt: serverTimestamp(),
+      });
+      setAdminInvites((prev) => [
+        { email: normalizedEmail, label: safeLabel, addedBy: user.email!, createdAt: null },
+        ...prev,
+      ]);
+      setNewAdminEmail('');
+      setNewAdminLabel('');
+      setFeedbackMsg(
+        isEn
+          ? `Granted admin access to ${normalizedEmail}.`
+          : `تم منح صلاحية المشرف للبريد ${normalizedEmail} بنجاح.`
+      );
+    } catch (error) {
+      setErrorMsg(
+        isEn
+          ? 'Could not add admin email. Please try again.'
+          : 'تعذر إضافة المشرف حالياً، يرجى إعادة المحاولة.'
+      );
+      try {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      } catch {
+        // Logged
+      }
+    } finally {
+      setAddingAdmin(false);
+    }
+  };
+
+  const handleRevokeAdminEmail = async (email: string) => {
+    if (!isSuperAdmin) return;
+    setErrorMsg('');
+    setFeedbackMsg('');
+    const path = `adminEmails/${email}`;
+    try {
+      await deleteDoc(doc(db, 'adminEmails', email));
+      setAdminInvites((prev) => prev.filter((item) => item.email !== email));
+      setConfirmRevokeEmail(null);
+      setFeedbackMsg(
+        isEn
+          ? `Revoked admin access from ${email}.`
+          : `تم سحب صلاحية الدخول من ${email}.`
+      );
+    } catch (error) {
+      setErrorMsg(
+        isEn
+          ? 'Could not revoke admin access.'
+          : 'تعذر سحب صلاحية المشرف حالياً.'
+      );
+      try {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      } catch {
+        // Logged
+      }
+    }
+  };
+
+  const adminPageShareUrl = useMemo(() => {
+    if (typeof window === 'undefined') return 'https://b-bahanshal.github.io/Subul-Logistics/admin.html';
+    return `${window.location.origin}${HOME_URL}admin.html`;
+  }, []);
+
+  const handleCopyAdminUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(adminPageShareUrl);
+      setCopiedAdminLink(true);
+      window.setTimeout(() => setCopiedAdminLink(false), 2000);
+    } catch {
+      setCopiedAdminLink(false);
     }
   };
 
@@ -521,14 +674,28 @@ function AdminDashboardShell() {
         ? isEn
           ? 'RFQ Requests'
           : 'طلبات عروض الأسعار'
-        : isEn
-          ? 'Registered Clients'
-          : 'العملاء المسجلون';
+        : section === 'clients'
+          ? isEn
+            ? 'Registered Clients'
+            : 'العملاء المسجلون'
+          : isEn
+            ? 'Admins & Access'
+            : 'المشرفون والصلاحيات';
 
   const navItems: { id: AdminSection; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
     { id: 'overview', label: isEn ? 'Overview' : 'نظرة عامة', icon: LayoutDashboard },
     { id: 'requests', label: isEn ? 'RFQ Requests' : 'طلبات عروض الأسعار', icon: FileText, count: metrics.total },
     { id: 'clients', label: isEn ? 'Registered Clients' : 'العملاء المسجلون', icon: Users, count: clients.length },
+    ...(isSuperAdmin
+      ? [
+          {
+            id: 'admins' as AdminSection,
+            label: isEn ? 'Admins & Access' : 'المشرفون والصلاحيات',
+            icon: ShieldCheck,
+            count: adminInvites.length + 1,
+          },
+        ]
+      : []),
   ];
 
   const renderSidebar = (mobile = false) => (
@@ -1093,6 +1260,207 @@ function AdminDashboardShell() {
                         ))}
                       </tbody>
                     </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          {section === 'admins' && isSuperAdmin && (
+            <div className="space-y-6">
+              {/* Add New Admin Form */}
+              <div className="bg-white dark:bg-[#0D1E30] border border-slate-200 dark:border-slate-800 rounded-lg p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-[#0B1B2B] dark:text-white flex items-center gap-2">
+                      <UserPlus className="w-4 h-4 text-[#C2410C] dark:text-[#FB923C]" aria-hidden="true" />
+                      <span>
+                        {isEn ? 'Grant Admin Dashboard Access' : 'منح صلاحية الدخول إلى لوحة المشرف'}
+                      </span>
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {isEn
+                        ? 'Enter the verified Google email address of the person you want to authorize. They will immediately gain access to manage RFQ requests and invoices.'
+                        : 'أضف البريد الإلكتروني (حساب Google) للشخص المطلوب وسيحصل مباشرةً على صلاحية الدخول وإدارة طلبات عروض الأسعار والفواتير.'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyAdminUrl}
+                    className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-[#0B1B2B] dark:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start"
+                  >
+                    {copiedAdminLink ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#FB923C]" aria-hidden="true" />
+                        <span>{isEn ? 'Link Copied' : 'تم نسخ الرابط'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{isEn ? 'Copy Admin URL' : 'نسخ رابط لوحة المشرف'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <form onSubmit={handleAddAdminEmail} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                  <label className="md:col-span-5 block space-y-1.5">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      {isEn ? 'Google Email Address' : 'البريد الإلكتروني (حساب Google)'}{' '}
+                      <span className="text-[#C2410C] dark:text-[#FB923C]">*</span>
+                    </span>
+                    <input
+                      type="email"
+                      required
+                      maxLength={200}
+                      dir="ltr"
+                      value={newAdminEmail}
+                      onChange={(e) => setNewAdminEmail(e.target.value)}
+                      placeholder="name@gmail.com"
+                      className="w-full h-10 px-3.5 bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 rounded-md text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0B1B2B] dark:focus:border-[#C9A66B]"
+                    />
+                  </label>
+
+                  <label className="md:col-span-4 block space-y-1.5">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      {isEn ? 'Name / Role (Optional)' : 'الاسم أو الصفة (اختياري)'}
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={newAdminLabel}
+                      onChange={(e) => setNewAdminLabel(e.target.value)}
+                      placeholder={isEn ? 'e.g. Operations Manager' : 'مثال: مدير العمليات'}
+                      className="w-full h-10 px-3.5 bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 rounded-md text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0B1B2B] dark:focus:border-[#C9A66B]"
+                    />
+                  </label>
+
+                  <div className="md:col-span-3">
+                    <button
+                      type="submit"
+                      disabled={addingAdmin}
+                      className="w-full h-10 inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <UserPlus className="w-4 h-4" aria-hidden="true" />
+                      <span>
+                        {addingAdmin
+                          ? isEn
+                            ? 'Adding...'
+                            : 'جارٍ الإضافة...'
+                          : isEn
+                            ? 'Add Admin'
+                            : 'إضافة مشرف'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {isEn ? 'Share link: ' : 'رابط الدخول المخصص للمشرفين: '}
+                  <span className="font-mono text-slate-700 dark:text-slate-300 break-all" dir="ltr">
+                    {adminPageShareUrl}
+                  </span>
+                </div>
+              </div>
+
+              {/* Authorized Admins List */}
+              <div className="bg-white dark:bg-[#0D1E30] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+                  <h3 className="text-sm font-bold text-[#0B1B2B] dark:text-white">
+                    {isEn ? 'Authorized Administrators' : 'قائمة المشرفين المصرّح لهم'}
+                  </h3>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                    {adminInvites.length + 1}
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className={`w-full text-sm ${isEn ? 'text-left' : 'text-right'}`}>
+                    <thead className="bg-slate-50 dark:bg-[#0B1B2B] border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      <tr>
+                        <th className="py-3 px-5 whitespace-nowrap">
+                          {isEn ? 'Email' : 'البريد الإلكتروني'}
+                        </th>
+                        <th className="py-3 px-5 whitespace-nowrap">
+                          {isEn ? 'Role / Note' : 'الصفة / الاسم'}
+                        </th>
+                        <th className="py-3 px-5 whitespace-nowrap">
+                          {isEn ? 'Added' : 'تاريخ الإضافة'}
+                        </th>
+                        <th className="py-3 px-5 whitespace-nowrap">
+                          {isEn ? 'Action' : 'إجراء'}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <tr className="bg-[#FFF7ED]/50 dark:bg-[#271509]/40">
+                        <td className="py-3 px-5 font-semibold text-[#0B1B2B] dark:text-white whitespace-nowrap" dir="ltr">
+                          {BOOTSTRAPPED_ADMIN_EMAIL}
+                        </td>
+                        <td className="py-3 px-5 whitespace-nowrap">
+                          <span className="inline-block px-2 py-0.5 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] bg-[#FFF7ED] dark:bg-[#271509] border border-[#FED7AA] dark:border-[#7C2D12] rounded">
+                            {isEn ? 'Primary Owner' : 'المالك الرئيسي'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-5 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          —
+                        </td>
+                        <td className="py-3 px-5 text-xs text-slate-400 whitespace-nowrap">
+                          {isEn ? 'Protected' : 'محمي'}
+                        </td>
+                      </tr>
+
+                      {adminInvites.map((invite) => (
+                        <tr key={invite.email} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                          <td className="py-3 px-5 font-medium text-slate-800 dark:text-slate-100 whitespace-nowrap" dir="ltr">
+                            {invite.email}
+                          </td>
+                          <td className="py-3 px-5 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                            {invite.label || (isEn ? 'Admin' : 'مشرف')}
+                          </td>
+                          <td className="py-3 px-5 text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                            {formatDate(invite.createdAt)}
+                          </td>
+                          <td className="py-3 px-5 whitespace-nowrap">
+                            {confirmRevokeEmail === invite.email ? (
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRevokeAdminEmail(invite.email)}
+                                  className="px-2.5 py-1 text-xs font-semibold text-white bg-[#B83220] rounded cursor-pointer"
+                                >
+                                  {isEn ? 'Confirm' : 'تأكيد'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmRevokeEmail(null)}
+                                  className="px-2 py-1 text-xs text-slate-600 dark:text-slate-300 cursor-pointer"
+                                >
+                                  {isEn ? 'Cancel' : 'إلغاء'}
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmRevokeEmail(invite.email)}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-[#B83220] dark:hover:text-[#F07A67] transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{isEn ? 'Revoke' : 'سحب الصلاحية'}</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {adminInvites.length === 0 && (
+                  <div className="px-6 py-6 text-xs text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800">
+                    {isEn
+                      ? 'No additional admins added yet. Use the form above to authorize another team member.'
+                      : 'لم تتم إضافة مشرفين إضافيين بعد. استخدم النموذج أعلاه لإضافة بريد أي شخص تريد منحه الصلاحية.'}
                   </div>
                 )}
               </div>

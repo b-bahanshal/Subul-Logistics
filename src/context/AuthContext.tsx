@@ -27,7 +27,7 @@ import {
   OperationType,
 } from '../firebase';
 
-const BOOTSTRAPPED_ADMIN_EMAIL = 'b.a.o.a.2000.b.a.o.a@gmail.com';
+export const BOOTSTRAPPED_ADMIN_EMAIL = 'b.a.o.a.2000.b.a.o.a@gmail.com';
 
 export interface UserProfileRecord {
   uid: string;
@@ -42,6 +42,7 @@ interface AuthContextValue {
   user: User | null;
   profile: UserProfileRecord | null;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   signingIn: boolean;
   authError: string;
   clearAuthError: () => void;
@@ -61,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfileRecord | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState('');
 
@@ -109,17 +111,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const checkAdminRole = useCallback(async (firebaseUser: User) => {
-    if (!firebaseUser.emailVerified) {
+    if (!firebaseUser.emailVerified || !firebaseUser.email) {
       setIsAdmin(false);
+      setIsSuperAdmin(false);
       return;
     }
-    if (firebaseUser.email === BOOTSTRAPPED_ADMIN_EMAIL) {
+    const normalizedEmail = firebaseUser.email.toLowerCase();
+    if (normalizedEmail === BOOTSTRAPPED_ADMIN_EMAIL) {
       setIsAdmin(true);
+      setIsSuperAdmin(true);
       return;
     }
+    setIsSuperAdmin(false);
     try {
-      const adminSnap = await getDoc(doc(db, 'admins', firebaseUser.uid));
-      setIsAdmin(adminSnap.exists());
+      const [uidSnap, emailSnap] = await Promise.all([
+        getDoc(doc(db, 'admins', firebaseUser.uid)),
+        getDoc(doc(db, 'adminEmails', normalizedEmail)),
+      ]);
+      setIsAdmin(uidSnap.exists() || emailSnap.exists());
     } catch {
       setIsAdmin(false);
     }
@@ -137,6 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setProfile(null);
         setIsAdmin(false);
+        setIsSuperAdmin(false);
       }
       setAuthReady(true);
     });
@@ -168,6 +178,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signOut(auth);
     setProfile(null);
     setIsAdmin(false);
+    setIsSuperAdmin(false);
     setAuthError('');
   }, []);
 
@@ -211,6 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         profile,
         isAdmin,
+        isSuperAdmin,
         signingIn,
         authError,
         clearAuthError: () => setAuthError(''),

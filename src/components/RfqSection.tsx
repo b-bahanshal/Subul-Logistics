@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { Check, Copy, ExternalLink, FileText, Plus, Trash2, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, FileText, Trash2 } from 'lucide-react';
 import { COMPANY_INFO, SERVICES } from '../data/subulData';
 import { localizeCompany, SERVICES_EN } from '../data/translations';
 import { db, handleFirestoreError, OperationType } from '../firebase';
@@ -51,7 +51,6 @@ export default function RfqSection({
   );
   const [budget, setBudget] = useState(estimateBudget || '');
   const [details, setDetails] = useState(estimateNote || '');
-  const [serviceToAdd, setServiceToAdd] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [savedToAccount, setSavedToAccount] = useState(false);
@@ -78,10 +77,7 @@ export default function RfqSection({
     [serviceList, selectedServiceIds]
   );
 
-  const availableToAdd = useMemo(
-    () => serviceList.filter((s) => !selectedServiceIds.includes(s.id)),
-    [serviceList, selectedServiceIds]
-  );
+  const allSelected = serviceList.length > 0 && selectedServices.length === serviceList.length;
 
   const refCode = useMemo(() => generateRefCode(), []);
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -165,12 +161,12 @@ export default function RfqSection({
     )}`;
   }, [whatsappMessage]);
 
-  const handleAddSelectedDropdown = () => {
-    if (!serviceToAdd) return;
-    if (!selectedServiceIds.includes(serviceToAdd)) {
-      onToggleService(serviceToAdd);
-    }
-    setServiceToAdd('');
+  const handleSelectAllServices = () => {
+    serviceList.forEach((srv) => {
+      if (!selectedServiceIds.includes(srv.id)) {
+        onToggleService(srv.id);
+      }
+    });
   };
 
   const handleCopyMessage = async () => {
@@ -317,88 +313,97 @@ export default function RfqSection({
             className="lg:col-span-7 bg-white dark:bg-[#0D1E30] border border-slate-200 dark:border-slate-800 rounded-lg p-6 sm:p-8 space-y-6"
             noValidate
           >
-            <div className="space-y-3 pb-6 border-b border-slate-100 dark:border-slate-800">
+            <fieldset className="space-y-3.5 pb-6 border-b border-slate-100 dark:border-slate-800">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-bold text-[#0B1B2B] dark:text-white">
-                  {isEn ? 'Selected Services' : 'الخدمات المختارة'} ({selectedServices.length})
-                </span>
-                {selectedServices.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={onClearServices}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-[#C2410C] dark:hover:text-[#FB923C] transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{isEn ? 'Clear all' : 'إزالة الكل'}</span>
-                  </button>
-                )}
+                <legend className="text-sm font-bold text-[#0B1B2B] dark:text-white">
+                  {isEn ? 'Required Services' : 'الخدمات المطلوبة'}{' '}
+                  <span className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] tabular-nums">
+                    ({selectedServices.length} / {serviceList.length})
+                  </span>
+                </legend>
+                <div className="flex items-center gap-3">
+                  {!allSelected && (
+                    <button
+                      type="button"
+                      onClick={handleSelectAllServices}
+                      className="text-xs font-medium text-[#C2410C] dark:text-[#FB923C] hover:underline transition-colors cursor-pointer"
+                    >
+                      {isEn ? 'Select all' : 'تحديد الكل'}
+                    </button>
+                  )}
+                  {selectedServices.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={onClearServices}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-[#C2410C] dark:hover:text-[#FB923C] transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{isEn ? 'Clear all' : 'إزالة الكل'}</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {selectedServices.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#07131F] border border-dashed border-slate-300 dark:border-slate-700 rounded-md px-4 py-3">
-                  {isEn
-                    ? 'No services selected yet — pick from the dropdown below or the Services section.'
-                    : 'لم يتم تحديد خدمات بعد — اختر من القائمة أدناه أو من قسم الخدمات.'}
-                </p>
-              ) : (
-                <ul className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-700 rounded-md bg-slate-50/60 dark:bg-[#07131F]">
-                  {selectedServices.map((srv) => (
-                    <li
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {isEn
+                  ? 'Check one or more services to include them in your quotation request and official invoice.'
+                  : 'ضع علامة على خدمة واحدة أو أكثر لإضافتها مباشرةً إلى طلب عرض السعر والفاتورة الرسمية.'}
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {serviceList.map((srv) => {
+                  const isChecked = selectedServiceIds.includes(srv.id);
+                  return (
+                    <label
                       key={srv.id}
-                      className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+                      className={`group relative flex items-start gap-3 p-3 rounded-md border transition-colors cursor-pointer select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#C2410C]/40 ${
+                        isChecked
+                          ? 'bg-[#FFF7ED] dark:bg-[#271509] border-[#C2410C] dark:border-[#FB923C]'
+                          : 'bg-white dark:bg-[#07131F] border-slate-200 dark:border-slate-700 hover:border-[#C2410C]/60 dark:hover:border-[#FB923C]/60 hover:bg-slate-50/70 dark:hover:bg-[#0B1E30]'
+                      }`}
                     >
-                      <span className="text-slate-800 dark:text-slate-100 font-medium">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => onToggleService(srv.id)}
+                        className="sr-only"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border transition-colors ${
+                          isChecked
+                            ? 'bg-[#C2410C] border-[#C2410C] dark:bg-[#EA580C] dark:border-[#FB923C] text-white'
+                            : 'bg-white dark:bg-[#0D1E30] border-slate-300 dark:border-slate-600 group-hover:border-[#C2410C]/70 dark:group-hover:border-[#FB923C]/70'
+                        }`}
+                      >
+                        {isChecked && <Check className="w-3.5 h-3.5 stroke-[2.75]" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
                         <span
-                          className={`text-[#C2410C] dark:text-[#FB923C] tabular-nums ${
-                            isEn ? 'mr-1.5' : 'ml-1.5'
+                          className={`block text-[13px] font-semibold leading-snug ${
+                            isChecked
+                              ? 'text-[#0B1B2B] dark:text-white'
+                              : 'text-slate-800 dark:text-slate-100'
                           }`}
                         >
-                          {srv.index}.
+                          <span
+                            className={`text-[#C2410C] dark:text-[#FB923C] tabular-nums ${
+                              isEn ? 'mr-1.5' : 'ml-1.5'
+                            }`}
+                          >
+                            {srv.index}.
+                          </span>
+                          {srv.title}
                         </span>
-                        {srv.title}
+                        <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                          {srv.categoryLabel}
+                        </span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => onToggleService(srv.id)}
-                        className="p-1 text-slate-400 hover:text-[#C2410C] dark:hover:text-[#FB923C] transition-colors cursor-pointer"
-                        aria-label={isEn ? `Remove ${srv.title}` : `إزالة ${srv.title}`}
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {availableToAdd.length > 0 && (
-                <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-                  <select
-                    value={serviceToAdd}
-                    onChange={(e) => setServiceToAdd(e.target.value)}
-                    aria-label={isEn ? 'Add service' : 'إضافة خدمة أخرى'}
-                    className="flex-1 h-10 px-3 bg-white dark:bg-[#07131F] border border-slate-300 dark:border-slate-700 rounded-md text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#0B1B2B] dark:focus:border-[#C9A66B]"
-                  >
-                    <option value="">
-                      {isEn ? 'Select a service to add...' : 'اختر خدمة لإضافتها إلى الطلب...'}
-                    </option>
-                    {availableToAdd.map((srv) => (
-                      <option key={srv.id} value={srv.id}>
-                        {srv.index}. {srv.title}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={handleAddSelectedDropdown}
-                    disabled={!serviceToAdd}
-                    className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-sm font-semibold text-[#0B1B2B] dark:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" aria-hidden="true" />
-                    <span>{isEn ? 'Add' : 'إضافة'}</span>
-                  </button>
-                </div>
-              )}
-            </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <label className="block space-y-2">

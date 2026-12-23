@@ -12,6 +12,7 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import {
+  Calculator,
   Check,
   Copy,
   Download,
@@ -25,8 +26,10 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Ship,
   Sun,
   Trash2,
+  TrendingUp,
   UserPlus,
   Users,
   X,
@@ -41,11 +44,12 @@ import OfficialInvoiceModal, {
   formatInvoiceDate,
   type InvoiceData,
 } from '../components/OfficialInvoiceModal';
+import AdminFinanceTools, { type FinanceSection } from './AdminFinanceTools';
 
 const HOME_URL = import.meta.env.BASE_URL || '/';
 
 type RfqStatus = 'submitted' | 'in_review' | 'quoted' | 'closed';
-type AdminSection = 'overview' | 'requests' | 'clients' | 'admins';
+type AdminSection = 'overview' | 'requests' | 'clients' | FinanceSection | 'admins';
 
 interface AdminInviteRecord {
   email: string;
@@ -678,14 +682,29 @@ function AdminDashboardShell() {
           ? isEn
             ? 'Registered Clients'
             : 'العملاء المسجلون'
-          : isEn
-            ? 'Admins & Access'
-            : 'المشرفون والصلاحيات';
+          : section === 'pricing'
+            ? isEn
+              ? 'Pricing Desk'
+              : 'قسم التسعير'
+            : section === 'profit'
+              ? isEn
+                ? 'Net Profit Calculator'
+                : 'حساب صافي الربح'
+              : section === 'shipping'
+                ? isEn
+                  ? 'Shipping & Supply'
+                  : 'حساب الشحن والتوريد'
+                : isEn
+                  ? 'Admins & Access'
+                  : 'المشرفون والصلاحيات';
 
   const navItems: { id: AdminSection; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
     { id: 'overview', label: isEn ? 'Overview' : 'نظرة عامة', icon: LayoutDashboard },
     { id: 'requests', label: isEn ? 'RFQ Requests' : 'طلبات عروض الأسعار', icon: FileText, count: metrics.total },
     { id: 'clients', label: isEn ? 'Registered Clients' : 'العملاء المسجلون', icon: Users, count: clients.length },
+    { id: 'pricing', label: isEn ? 'Pricing Desk' : 'قسم التسعير', icon: Calculator },
+    { id: 'profit', label: isEn ? 'Net Profit' : 'حساب صافي الربح', icon: TrendingUp },
+    { id: 'shipping', label: isEn ? 'Shipping & Supply' : 'حساب الشحن والتوريد', icon: Ship },
     ...(isSuperAdmin
       ? [
           {
@@ -1465,6 +1484,20 @@ function AdminDashboardShell() {
                 )}
               </div>
             </div>
+          )}
+
+          {(section === 'pricing' || section === 'profit' || section === 'shipping') && (
+            <AdminFinanceTools
+              activeSection={section}
+              onSwitchSection={(next) => setSection(next)}
+              rfqOptions={requests.map((r) => ({
+                id: r.id,
+                refCode: r.refCode,
+                clientName: r.clientName,
+                location: r.location,
+                serviceTitles: r.serviceTitles,
+              }))}
+            />
           )}
         </main>
       </div>

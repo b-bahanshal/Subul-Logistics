@@ -325,6 +325,13 @@ export default function AdminFinanceTools({
     readStorage(STORAGE_KEY_PROFIT, DEFAULT_PROFIT)
   );
 
+  // Keep shared toolbar currency synced on initial load
+  useEffect(() => {
+    setCurrency(profit.currency);
+    // Run only once on mount to reconcile persisted draft
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Shipping & Supply state (stored in USD internally)
   const [shipping, setShipping] = useState<ShippingDraft>(() =>
     readStorage(STORAGE_KEY_SHIPPING, DEFAULT_SHIPPING)
@@ -386,6 +393,28 @@ export default function AdminFinanceTools({
   const activeRate = rateFor(currency);
   const usdToCurrency = (usd: number) => usd * activeRate;
   const currencyToUsd = (val: number) => val / activeRate;
+
+  const handleChangeCurrency = (nextCode: CurrencyCode) => {
+    if (nextCode === currency) return;
+    const oldRate = rateFor(profit.currency);
+    const newRate = rateFor(nextCode);
+    const factor = oldRate > 0 ? newRate / oldRate : 1;
+    const decimals = nextCode === 'YER' ? 0 : 2;
+    const scale = (v: number) => Number((safeNum(v) * factor).toFixed(decimals));
+
+    setCurrency(nextCode);
+    setProfit((prev) => ({
+      ...prev,
+      currency: nextCode,
+      revenue: scale(prev.revenue),
+      goodsCost: scale(prev.goodsCost),
+      shippingCost: scale(prev.shippingCost),
+      warehouseQaCost: scale(prev.warehouseQaCost),
+      operationsCost: scale(prev.operationsCost),
+      commissionsCost: scale(prev.commissionsCost),
+      discount: scale(prev.discount),
+    }));
+  };
 
   // ---------- PRICING CALCULATIONS ----------
   const pricingSummary = useMemo(() => {
@@ -453,7 +482,10 @@ export default function AdminFinanceTools({
     const netProfit = netRevenue - totalCost;
     const netMarginPct = netRevenue > 0 ? (netProfit / netRevenue) * 100 : 0;
     const roiPct = totalCost > 0 ? (netProfit / totalCost) * 100 : 0;
-    const breakEven = directExpenses + contingency + disc + (netRevenue * safeNum(profit.taxPct)) / 100;
+    // True break-even solving: (rev - disc) * (1 - taxRate) = directExpenses + contingency
+    const taxRate = safeNum(profit.taxPct) / 100;
+    const breakEven =
+      taxRate < 1 ? disc + (directExpenses + contingency) / (1 - taxRate) : 0;
 
     const splitTotal =
       safeNum(profit.reservePct) + safeNum(profit.supervisorPct) + safeNum(profit.partnerPct);
@@ -902,18 +934,12 @@ export default function AdminFinanceTools({
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <div className="inline-flex rounded-md border border-slate-300 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-[#07131F]">
             {(['USD', 'SAR', 'YER'] as CurrencyCode[]).map((code) => {
-              const selected = activeSection === 'profit' ? profit.currency === code : currency === code;
+              const selected = currency === code;
               return (
                 <button
                   key={code}
                   type="button"
-                  onClick={() => {
-                    if (activeSection === 'profit') {
-                      setProfit((prev) => ({ ...prev, currency: code }));
-                    } else {
-                      setCurrency(code);
-                    }
-                  }}
+                  onClick={() => handleChangeCurrency(code)}
                   className={`px-2.5 py-1.5 font-semibold transition-colors cursor-pointer ${
                     selected
                       ? 'bg-[#0B1B2B] dark:bg-[#C2410C] text-white'
@@ -1358,7 +1384,10 @@ export default function AdminFinanceTools({
               </div>
               <button
                 type="button"
-                onClick={() => setProfit(DEFAULT_PROFIT)}
+                onClick={() => {
+                  setProfit(DEFAULT_PROFIT);
+                  setCurrency(DEFAULT_PROFIT.currency);
+                }}
                 className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-md cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />

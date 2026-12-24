@@ -8,6 +8,7 @@ interface RfqPageProps {
   onClearServices: () => void;
   estimateNote: string;
   estimateBudget: string;
+  onConsumeEstimate?: () => void;
   onOpenLogin: () => void;
   onOpenPortal: () => void;
   onRequestSaved: () => void;
@@ -20,6 +21,7 @@ export default function RfqPage({
   onClearServices,
   estimateNote,
   estimateBudget,
+  onConsumeEstimate,
   onOpenLogin,
   onOpenPortal,
   onRequestSaved,
@@ -103,6 +105,7 @@ export default function RfqPage({
         onClearServices={onClearServices}
         estimateNote={estimateNote}
         estimateBudget={estimateBudget}
+        onConsumeEstimate={onConsumeEstimate}
         onOpenLogin={onOpenLogin}
         onOpenPortal={onOpenPortal}
         onRequestSaved={onRequestSaved}

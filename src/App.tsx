@@ -33,18 +33,39 @@ function SubulAppShell() {
   const [portalOpen, setPortalOpen] = useState(false);
   const [portalRefreshToken, setPortalRefreshToken] = useState(0);
 
+  const scrollToSection = useCallback((sectionId?: string, behavior: ScrollBehavior = 'smooth') => {
+    if (!sectionId || sectionId === 'top') {
+      window.scrollTo({ top: 0, behavior });
+      return;
+    }
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior, block: 'start' });
+    }
+  }, []);
+
   useEffect(() => {
-    const onHashChange = () => {
-      if (window.location.hash === '#rfq') {
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace(/^#/, '');
+      if (hash === 'rfq') {
         setCurrentPage('rfq');
         window.scrollTo({ top: 0, behavior: 'auto' });
       } else {
         setCurrentPage('home');
+        if (hash && hash !== 'top') {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => scrollToSection(hash, 'auto'));
+          });
+        }
       }
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+    window.addEventListener('hashchange', syncFromHash);
+    window.addEventListener('popstate', syncFromHash);
+    return () => {
+      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener('popstate', syncFromHash);
+    };
+  }, [scrollToSection]);
 
   const handleToggleService = (serviceId: string) => {
     setSelectedServiceIds((prev) =>
@@ -61,40 +82,41 @@ function SubulAppShell() {
     if (window.location.hash !== '#rfq') {
       window.history.pushState(null, '', '#rfq');
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   }, []);
 
-  const navigateToHome = useCallback((sectionId?: string) => {
-    const wasOnRfq = currentPage === 'rfq';
-    setCurrentPage('home');
-    const targetHash = sectionId ? `#${sectionId}` : '#top';
-    if (window.location.hash !== targetHash) {
-      window.history.pushState(null, '', targetHash);
-    }
-
-    const performScroll = () => {
-      if (!sectionId || sectionId === 'top') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
+  const navigateToHome = useCallback(
+    (sectionId?: string) => {
+      const wasOnRfq = currentPage === 'rfq';
+      setCurrentPage('home');
+      const targetHash = sectionId ? `#${sectionId}` : '#top';
+      if (window.location.hash !== targetHash) {
+        window.history.pushState(null, '', targetHash);
       }
-      const el = document.getElementById(sectionId);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    };
 
-    if (wasOnRfq) {
-      window.setTimeout(performScroll, 60);
-    } else {
-      performScroll();
-    }
-  }, [currentPage]);
+      if (wasOnRfq) {
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => scrollToSection(sectionId, 'smooth'));
+        });
+      } else {
+        scrollToSection(sectionId, 'smooth');
+      }
+    },
+    [currentPage, scrollToSection]
+  );
 
   const handleApplyEstimate = (payload: EstimateTransferPayload) => {
     setEstimateNote(payload.summaryText);
     setEstimateBudget(payload.budgetDisplay);
     navigateToRfqPage();
   };
+
+  const handleConsumeEstimate = useCallback(() => {
+    setEstimateNote('');
+    setEstimateBudget('');
+  }, []);
 
   const ActionArrow = isEn ? ArrowRight : ArrowLeft;
 
@@ -109,7 +131,7 @@ function SubulAppShell() {
         onOpenPortal={() => setPortalOpen(true)}
       />
 
-      <main className="flex-1 w-full">
+      <main key={currentPage} className="flex-1 w-full animate-subul-page-enter">
         {currentPage === 'rfq' ? (
           <RfqPage
             selectedServiceIds={selectedServiceIds}
@@ -117,6 +139,7 @@ function SubulAppShell() {
             onClearServices={handleClearServices}
             estimateNote={estimateNote}
             estimateBudget={estimateBudget}
+            onConsumeEstimate={handleConsumeEstimate}
             onOpenLogin={() => setLoginOpen(true)}
             onOpenPortal={() => setPortalOpen(true)}
             onRequestSaved={() => setPortalRefreshToken((t) => t + 1)}
@@ -124,7 +147,7 @@ function SubulAppShell() {
           />
         ) : (
           <>
-            <HeroBanner onNavigateRfq={navigateToRfqPage} />
+            <HeroBanner onNavigateRfq={navigateToRfqPage} onNavigateHome={navigateToHome} />
 
             <ServicesSection
               selectedServiceIds={selectedServiceIds}

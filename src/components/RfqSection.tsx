@@ -18,11 +18,15 @@ interface RfqSectionProps {
   onClearServices: () => void;
   estimateNote: string;
   estimateBudget: string;
+  onConsumeEstimate?: () => void;
   onOpenLogin: () => void;
   onOpenPortal: () => void;
   onRequestSaved: () => void;
   hideHeader?: boolean;
 }
+
+const DEFAULT_LOCATION_AR = 'اليمن - حضرموت - المكلا';
+const DEFAULT_LOCATION_EN = 'Al Mukalla, Hadhramaut, Yemen';
 
 function generateRefCode() {
   return formatInvoiceRefCode();
@@ -34,6 +38,7 @@ export default function RfqSection({
   onClearServices,
   estimateNote,
   estimateBudget,
+  onConsumeEstimate,
   onOpenLogin,
   onOpenPortal,
   onRequestSaved,
@@ -46,12 +51,12 @@ export default function RfqSection({
 
   const [clientName, setClientName] = useState('');
   const [contact, setContact] = useState('');
-  const [location, setLocation] = useState(
-    isEn ? 'Al Mukalla, Hadhramaut, Yemen' : 'اليمن - حضرموت - المكلا'
-  );
-  const [budget, setBudget] = useState(estimateBudget || '');
-  const [details, setDetails] = useState(estimateNote || '');
+  const [location, setLocation] = useState(isEn ? DEFAULT_LOCATION_EN : DEFAULT_LOCATION_AR);
+  const [budget, setBudget] = useState('');
+  const [details, setDetails] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [saveFailedDraft, setSaveFailedDraft] = useState(false);
+  const [draftRefCode, setDraftRefCode] = useState<string>(() => generateRefCode());
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [savedToAccount, setSavedToAccount] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -59,18 +64,39 @@ export default function RfqSection({
   const [latestInvoice, setLatestInvoice] = useState<InvoiceData | null>(null);
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
 
+  // Sync default location when toggling Arabic <-> English unless user entered a custom address
+  useEffect(() => {
+    setLocation((prev) => {
+      if (prev === DEFAULT_LOCATION_AR || prev === DEFAULT_LOCATION_EN || !prev.trim()) {
+        return isEn ? DEFAULT_LOCATION_EN : DEFAULT_LOCATION_AR;
+      }
+      return prev;
+    });
+  }, [isEn]);
+
   useEffect(() => {
     if (!profile) return;
     setClientName((prev) => prev || profile.organization || profile.displayName || '');
     setContact((prev) => prev || profile.phone || profile.email || '');
   }, [profile]);
 
-  const [lastEstimateNote, setLastEstimateNote] = useState('');
-  if (estimateNote && estimateNote !== lastEstimateNote) {
-    setLastEstimateNote(estimateNote);
-    setDetails((prev) => (prev.trim() ? `${prev}\n\n${estimateNote}` : estimateNote));
-    if (estimateBudget) setBudget(estimateBudget);
-  }
+  // Apply estimator transfer cleanly inside an effect and consume it so it never duplicates
+  useEffect(() => {
+    if (!estimateNote && !estimateBudget) return;
+    if (estimateNote) {
+      setDetails((prev) => {
+        if (prev.includes(estimateNote)) return prev;
+        return prev.trim() ? `${prev}\n\n${estimateNote}` : estimateNote;
+      });
+    }
+    if (estimateBudget) {
+      setBudget(estimateBudget);
+    }
+    setSubmittedRef(null);
+    setSavedToAccount(false);
+    setSaveFailedDraft(false);
+    onConsumeEstimate?.();
+  }, [estimateNote, estimateBudget, onConsumeEstimate]);
 
   const selectedServices = useMemo(
     () => serviceList.filter((s) => selectedServiceIds.includes(s.id)),
@@ -79,7 +105,7 @@ export default function RfqSection({
 
   const allSelected = serviceList.length > 0 && selectedServices.length === serviceList.length;
 
-  const refCode = useMemo(() => generateRefCode(), []);
+  const refCode = draftRefCode;
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const whatsappMessage = useMemo(() => {
@@ -179,8 +205,22 @@ export default function RfqSection({
     }
   };
 
+  const handleStartNewRequest = () => {
+    setDraftRefCode(generateRefCode());
+    setSubmittedRef(null);
+    setSavedToAccount(false);
+    setSaveFailedDraft(false);
+    setErrorMessage('');
+    setLatestInvoice(null);
+    setBudget('');
+    setDetails('');
+    onClearServices();
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting || savedToAccount) return;
+
     const safeClientName = clientName.trim().slice(0, 160);
     const safeContact = contact.trim().slice(0, 160);
     const safeLocation = (location.trim() || company.location).slice(0, 200);
@@ -211,7 +251,9 @@ export default function RfqSection({
     }
 
     setErrorMessage('');
-    const finalRef = formatInvoiceRefCode();
+    setSaveFailedDraft(false);
+    // Keep the exact reference code already shown in the live WhatsApp preview
+    const finalRef = draftRefCode;
     const safeTitles = selectedServices.map((s) => s.title.slice(0, 160)).slice(0, 10);
     const detailsPayload =
       safeDetails || `${isEn ? 'Requested services' : 'طلب خدمات'}: ${safeTitles.join('، ')}`.slice(0, 3000);
@@ -256,12 +298,11 @@ export default function RfqSection({
       } catch (error) {
         setErrorMessage(
           isEn
-            ? 'Your message is ready, though saving to your account failed.'
-            : 'تم تجهيز الفاتورة والرسالة، لكن تعذر حفظ الطلب في الحساب حالياً.'
+            ? 'Could not save the request to your account right now. Please try again or send via WhatsApp using the unsaved draft below.'
+            : 'تعذّر حفظ الطلب في حسابك حالياً، ولم يصل إلى لوحة المشرف بعد. يمكنك إعادة المحاولة أو فتح نسخة مسودة غير محفوظة وإرسالها عبر واتساب.'
         );
-        setSubmittedRef(finalRef);
+        setSaveFailedDraft(true);
         setLatestInvoice(invoicePayload);
-        setInvoiceModalOpen(true);
         try {
           handleFirestoreError(error, OperationType.CREATE, path);
         } catch {
@@ -488,9 +529,21 @@ export default function RfqSection({
             {errorMessage && (
               <div
                 role="alert"
-                className="px-4 py-3 text-sm font-medium text-[#992618] dark:text-[#FCA5A5] bg-[#FDF3F1] dark:bg-[#2F1513] border border-[#EBC0B8] dark:border-[#7F1D1D] rounded-md"
+                className="px-4 py-3 text-sm font-medium text-[#992618] dark:text-[#FCA5A5] bg-[#FDF3F1] dark:bg-[#2F1513] border border-[#EBC0B8] dark:border-[#7F1D1D] rounded-md space-y-2.5"
               >
-                {errorMessage}
+                <p>{errorMessage}</p>
+                {saveFailedDraft && latestInvoice && (
+                  <button
+                    type="button"
+                    onClick={() => setInvoiceModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#992618] dark:text-[#FCA5A5] bg-white dark:bg-[#0D1E30] border border-[#EBC0B8] dark:border-[#7F1D1D] hover:bg-[#FEE2E2]/40 rounded-md transition-colors cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {isEn ? 'View Unsaved Draft Invoice' : 'عرض نسخة مسودة غير محفوظة'}
+                    </span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -553,23 +606,33 @@ export default function RfqSection({
             )}
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center justify-center px-6 py-3 text-sm font-semibold text-white bg-[#0B1B2B] dark:bg-slate-800 hover:bg-[#13293F] dark:hover:bg-slate-700 disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {submitting
-                  ? isEn
-                    ? 'Saving...'
-                    : 'جارٍ الحفظ والاعتماد...'
-                  : user
+              {savedToAccount ? (
+                <button
+                  type="button"
+                  onClick={handleStartNewRequest}
+                  className="inline-flex items-center justify-center px-6 py-3 text-sm font-semibold text-white bg-[#0B1B2B] dark:bg-slate-800 hover:bg-[#13293F] dark:hover:bg-slate-700 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {isEn ? 'Start New Request' : 'إنشاء طلب عرض سعر جديد'}
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex items-center justify-center px-6 py-3 text-sm font-semibold text-white bg-[#0B1B2B] dark:bg-slate-800 hover:bg-[#13293F] dark:hover:bg-slate-700 disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {submitting
                     ? isEn
-                      ? 'Save & Submit Official RFQ'
-                      : 'حفظ واعتماد الطلب الرسمي'
-                    : isEn
-                      ? 'Prepare Official RFQ'
-                      : 'تجهيز واعتماد الطلب الرسمي'}
-              </button>
+                      ? 'Saving...'
+                      : 'جارٍ الحفظ والاعتماد...'
+                    : user
+                      ? isEn
+                        ? 'Save & Submit Official RFQ'
+                        : 'حفظ واعتماد الطلب الرسمي'
+                      : isEn
+                        ? 'Prepare Official RFQ'
+                        : 'تجهيز واعتماد الطلب الرسمي'}
+                </button>
+              )}
 
               <a
                 href={whatsappHref}

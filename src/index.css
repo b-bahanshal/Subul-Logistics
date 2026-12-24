@@ -41,6 +41,15 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  #top,
+  #services,
+  #methodology,
+  #calculator,
+  #contact,
+  #rfq {
+    scroll-margin-top: 104px;
+  }
 }
 
 /* Smooth RTL & LTR marquee for header executive banner */
@@ -111,10 +120,26 @@
   animation: subul-slide-fade 450ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes subul-page-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-subul-page-enter {
+  animation: subul-page-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-subul-marquee,
   .animate-subul-kenburns,
-  .animate-subul-slide-fade {
+  .animate-subul-slide-fade,
+  .animate-subul-page-enter {
     animation: none !important;
     transform: none !important;
   }

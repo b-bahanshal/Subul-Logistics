@@ -51,6 +51,22 @@ const HOME_URL = import.meta.env.BASE_URL || '/';
 type RfqStatus = 'submitted' | 'in_review' | 'quoted' | 'closed';
 type AdminSection = 'overview' | 'requests' | 'clients' | FinanceSection | 'admins';
 
+const ADMIN_SECTIONS: AdminSection[] = [
+  'overview',
+  'requests',
+  'clients',
+  'pricing',
+  'profit',
+  'shipping',
+  'admins',
+];
+
+function getInitialAdminSection(): AdminSection {
+  if (typeof window === 'undefined') return 'overview';
+  const hash = window.location.hash.replace(/^#/, '') as AdminSection;
+  return ADMIN_SECTIONS.includes(hash) ? hash : 'overview';
+}
+
 interface AdminInviteRecord {
   email: string;
   label: string;
@@ -264,8 +280,44 @@ function AccessDeniedScreen() {
 function AdminDashboardShell() {
   const { authReady, user, isAdmin, isSuperAdmin, signOutUser } = useAuth();
   const { isDark, isEn, toggleTheme, toggleLang } = usePreferences();
-  const [section, setSection] = useState<AdminSection>('overview');
+  const [section, setSection] = useState<AdminSection>(getInitialAdminSection);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  const navigateSection = useCallback(
+    (next: AdminSection) => {
+      const target: AdminSection = next === 'admins' && !isSuperAdmin ? 'overview' : next;
+      setSection(target);
+      const nextHash = `#${target}`;
+      if (window.location.hash !== nextHash) {
+        window.history.pushState(null, '', nextHash);
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [isSuperAdmin]
+  );
+
+  // Guard admins tab once auth resolves and keep Back/Forward synced with URL hash
+  useEffect(() => {
+    if (authReady && !isSuperAdmin && section === 'admins') {
+      setSection('overview');
+      if (window.location.hash === '#admins') {
+        window.history.replaceState(null, '', '#overview');
+      }
+    }
+  }, [authReady, isSuperAdmin, section]);
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const parsed = getInitialAdminSection();
+      setSection(parsed === 'admins' && !isSuperAdmin ? 'overview' : parsed);
+    };
+    window.addEventListener('hashchange', syncFromHash);
+    window.addEventListener('popstate', syncFromHash);
+    return () => {
+      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener('popstate', syncFromHash);
+    };
+  }, [isSuperAdmin]);
 
   const [requests, setRequests] = useState<AdminRfqRecord[]>([]);
   const [clients, setClients] = useState<AdminClientRecord[]>([]);
@@ -764,7 +816,7 @@ function AdminDashboardShell() {
               key={item.id}
               type="button"
               onClick={() => {
-                setSection(item.id);
+                navigateSection(item.id);
                 setMobileSidebarOpen(false);
               }}
               className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
@@ -998,7 +1050,7 @@ function AdminDashboardShell() {
                   </h2>
                   <button
                     type="button"
-                    onClick={() => setSection('requests')}
+                    onClick={() => navigateSection('requests')}
                     className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline cursor-pointer"
                   >
                     {isEn ? 'View all requests →' : 'عرض جميع الطلبات ←'}
@@ -1044,7 +1096,7 @@ function AdminDashboardShell() {
                           <tr
                             key={req.id}
                             onClick={() => {
-                              setSection('requests');
+                              navigateSection('requests');
                               openRfqDrawer(req);
                             }}
                             className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
@@ -1489,7 +1541,7 @@ function AdminDashboardShell() {
           {(section === 'pricing' || section === 'profit' || section === 'shipping') && (
             <AdminFinanceTools
               activeSection={section}
-              onSwitchSection={(next) => setSection(next)}
+              onSwitchSection={(next) => navigateSection(next)}
               rfqOptions={requests.map((r) => ({
                 id: r.id,
                 refCode: r.refCode,

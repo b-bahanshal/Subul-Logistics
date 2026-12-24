@@ -7,9 +7,10 @@ import subulHeroPortImg from '../assets/images/subul_hero_port.jpg';
 
 interface HeroBannerProps {
   onNavigateRfq: () => void;
+  onNavigateHome: (sectionId?: string) => void;
 }
 
-export default function HeroBanner({ onNavigateRfq }: HeroBannerProps) {
+export default function HeroBanner({ onNavigateRfq, onNavigateHome }: HeroBannerProps) {
   const { isEn } = usePreferences();
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -105,6 +106,10 @@ export default function HeroBanner({ onNavigateRfq }: HeroBannerProps) {
               ) : (
                 <a
                   href={currentSlide.targetHref}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigateHome(currentSlide.targetHref.replace(/^#/, ''));
+                  }}
                   className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-md transition-colors whitespace-nowrap shrink-0"
                 >
                   <span>{currentSlide.ctaLabel}</span>
@@ -114,6 +119,10 @@ export default function HeroBanner({ onNavigateRfq }: HeroBannerProps) {
 
               <a
                 href="#services"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigateHome('services');
+                }}
                 className="inline-flex items-center justify-center px-5 py-3 text-sm font-medium text-white border border-white/30 hover:bg-white/10 rounded-md transition-colors whitespace-nowrap shrink-0"
               >
                 {isEn ? 'Browse All Services' : 'تصفح كافة الخدمات'}
@@ -155,7 +164,7 @@ export default function HeroBanner({ onNavigateRfq }: HeroBannerProps) {
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={isEn ? handlePrev : handlePrev}
+                onClick={handlePrev}
                 className="w-8 h-8 inline-flex items-center justify-center text-slate-200 hover:text-white border border-white/20 hover:bg-white/10 rounded-md transition-colors cursor-pointer"
                 aria-label={isEn ? 'Previous slide' : 'الشريحة السابقة'}
               >

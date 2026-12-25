@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Calculator, FileText } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
 import RfqSection from './RfqSection';
 import { usePreferences } from '../context/PreferencesContext';
 
@@ -6,9 +6,6 @@ interface RfqPageProps {
   selectedServiceIds: string[];
   onToggleService: (serviceId: string) => void;
   onClearServices: () => void;
-  estimateNote: string;
-  estimateBudget: string;
-  onConsumeEstimate?: () => void;
   onOpenLogin: () => void;
   onOpenPortal: () => void;
   onRequestSaved: () => void;
@@ -19,9 +16,6 @@ export default function RfqPage({
   selectedServiceIds,
   onToggleService,
   onClearServices,
-  estimateNote,
-  estimateBudget,
-  onConsumeEstimate,
   onOpenLogin,
   onOpenPortal,
   onRequestSaved,
@@ -77,15 +71,6 @@ export default function RfqPage({
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <button
                 type="button"
-                onClick={() => onNavigateHome('calculator')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white border border-white/25 hover:bg-white/10 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Calculator className="w-4 h-4 text-[#FB923C]" aria-hidden="true" />
-                <span>{isEn ? 'Cost Estimator' : 'حاسبة التكاليف'}</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => onNavigateHome()}
                 className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
@@ -103,9 +88,6 @@ export default function RfqPage({
         selectedServiceIds={selectedServiceIds}
         onToggleService={onToggleService}
         onClearServices={onClearServices}
-        estimateNote={estimateNote}
-        estimateBudget={estimateBudget}
-        onConsumeEstimate={onConsumeEstimate}
         onOpenLogin={onOpenLogin}
         onOpenPortal={onOpenPortal}
         onRequestSaved={onRequestSaved}

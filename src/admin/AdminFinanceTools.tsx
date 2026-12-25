@@ -5,14 +5,19 @@ import {
   Check,
   Copy,
   Download,
+  FileText,
+  Pencil,
   Plus,
   RotateCcw,
+  Save,
   Ship,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
+import { type Timestamp } from 'firebase/firestore';
 import { usePreferences } from '../context/PreferencesContext';
 import { COMPANY_INFO, type CurrencyCode } from '../data/subulData';
+import { formatNumberEn, toEnglishDigits } from '../utils/numerals';
 
 export type FinanceSection = 'pricing' | 'profit' | 'shipping';
 
@@ -24,10 +29,64 @@ export interface RfqOption {
   serviceTitles: string[];
 }
 
+export interface SavedProfitRecord {
+  id: string;
+  title: string;
+  currency: CurrencyCode;
+  revenue: number;
+  discount: number;
+  goodsCost: number;
+  shippingCost: number;
+  warehouseQaCost: number;
+  operationsCost: number;
+  commissionsCost: number;
+  taxPct: number;
+  contingencyPct: number;
+  netRevenue: number;
+  totalCost: number;
+  grossProfit: number;
+  netProfit: number;
+  netMarginPct: number;
+  roiPct: number;
+  breakEven: number;
+  enableSplit: boolean;
+  reservePct: number;
+  supervisorPct: number;
+  partnerPct: number;
+  notes: string;
+  createdBy: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface IssueInvoicePayload {
+  sourceType: 'pricing' | 'profit';
+  refCode?: string;
+  clientName: string;
+  contact: string;
+  location: string;
+  currency: CurrencyCode;
+  budget: string;
+  totalAmount: number;
+  netProfitAmount: number;
+  details: string;
+  serviceTitles: string[];
+  adminNote: string;
+}
+
 interface AdminFinanceToolsProps {
   activeSection: FinanceSection;
   onSwitchSection: (section: FinanceSection) => void;
   rfqOptions: RfqOption[];
+  savedProfitRecords: SavedProfitRecord[];
+  savingProfit: boolean;
+  issuingInvoice: boolean;
+  onSaveProfitRecord: (
+    payload: Omit<SavedProfitRecord, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+    existingId: string | null
+  ) => Promise<boolean>;
+  onRequestDeleteProfitRecord: (record: SavedProfitRecord) => void;
+  onIssueInvoice: (payload: IssueInvoicePayload) => Promise<void>;
 }
 
 interface ExchangeRates {
@@ -274,10 +333,7 @@ function safeNum(val: number | string): number {
 
 function formatMoney(amount: number, currency: CurrencyCode, signed = false): string {
   const decimals = currency === 'YER' ? 0 : 2;
-  const formatted = Math.abs(amount).toLocaleString('en-US', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  const formatted = formatNumberEn(Math.abs(amount), decimals);
   const sign = amount < 0 ? '-' : signed && amount > 0 ? '+' : '';
   if (currency === 'USD') return `${sign}$${formatted}`;
   if (currency === 'SAR') return `${sign}${formatted} SAR`;
@@ -288,11 +344,19 @@ export default function AdminFinanceTools({
   activeSection,
   onSwitchSection,
   rfqOptions,
+  savedProfitRecords,
+  savingProfit,
+  issuingInvoice,
+  onSaveProfitRecord,
+  onRequestDeleteProfitRecord,
+  onIssueInvoice,
 }: AdminFinanceToolsProps) {
   const { isEn } = usePreferences();
 
   // Shared editable currency & exchange rates
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
+  const [editingProfitId, setEditingProfitId] = useState<string | null>(null);
+  const [profitNotes, setProfitNotes] = useState('');
   const [rates, setRates] = useState<ExchangeRates>(() =>
     readStorage(STORAGE_KEY_RATES, DEFAULT_RATES)
   );
@@ -1350,14 +1414,69 @@ export default function AdminFinanceTools({
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleTransferPricingToProfit}
-                  className="inline-flex items-center gap-1.5 h-9 px-4 text-xs font-semibold text-white bg-[#0B1B2B] dark:bg-[#C2410C] hover:bg-[#13293F] dark:hover:bg-[#9A3412] rounded-md transition-colors cursor-pointer"
-                >
-                  <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{isEn ? 'Send to Net Profit' : 'تحويل لحاسبة صافي الربح'}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={issuingInvoice}
+                    onClick={() => {
+                      const totalAmt = Number(
+                        usdToCurrency(pricingSummary.finalQuoteUsd).toFixed(
+                          currency === 'YER' ? 0 : 2
+                        )
+                      );
+                      const profitAmt = Number(
+                        usdToCurrency(pricingSummary.netProfitUsd).toFixed(
+                          currency === 'YER' ? 0 : 2
+                        )
+                      );
+                      const titles = pricingSummary.rows
+                        .map((r) => toEnglishDigits(r.name.trim()))
+                        .filter(Boolean)
+                        .slice(0, 10);
+                      void onIssueInvoice({
+                        sourceType: 'pricing',
+                        refCode: toEnglishDigits(pricingMeta.refCode.trim()).toUpperCase(),
+                        clientName:
+                          toEnglishDigits(pricingMeta.clientName.trim()) ||
+                          (isEn ? 'Valued Client' : 'عميل شركة سُبُل'),
+                        contact: '',
+                        location: isEn
+                          ? 'Al Mukalla, Hadhramaut, Yemen'
+                          : 'اليمن - حضرموت - المكلا',
+                        currency,
+                        budget: formatMoney(totalAmt, currency),
+                        totalAmount: totalAmt,
+                        netProfitAmount: profitAmt,
+                        details: toEnglishDigits(pricingSummaryText).slice(0, 3000),
+                        serviceTitles: titles.length > 0 ? titles : [isEn ? 'Pricing Quotation' : 'عرض تسعير مالي وتوريد'],
+                        adminNote: isEn
+                          ? `Expected Profit: ${formatMoney(profitAmt, currency, true)} (${pricingSummary.marginPct.toFixed(1)}%)`
+                          : `الربح المتوقع: ${formatMoney(profitAmt, currency, true)} (${pricingSummary.marginPct.toFixed(1)}%)`,
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 h-9 px-4 text-xs font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {issuingInvoice
+                        ? isEn
+                          ? 'Issuing...'
+                          : 'جارٍ الإصدار...'
+                        : isEn
+                          ? 'Issue & Save Invoice'
+                          : 'إصدار وحفظ فاتورة'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleTransferPricingToProfit}
+                    className="inline-flex items-center gap-1.5 h-9 px-4 text-xs font-semibold text-white bg-[#0B1B2B] dark:bg-slate-700 hover:bg-[#13293F] dark:hover:bg-slate-600 rounded-md transition-colors cursor-pointer"
+                  >
+                    <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{isEn ? 'Send to Net Profit' : 'تحويل لحاسبة صافي الربح'}</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1734,23 +1853,309 @@ export default function AdminFinanceTools({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => copyText('profit', profitSummaryText)}
-              className="w-full h-10 inline-flex items-center justify-center gap-2 text-xs font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-md transition-colors cursor-pointer"
-            >
-              {copiedKey === 'profit' ? (
-                <>
-                  <Check className="w-4 h-4" aria-hidden="true" />
-                  <span>{isEn ? 'Summary Copied' : 'تم نسخ التحليل المالي'}</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4" aria-hidden="true" />
-                  <span>{isEn ? 'Copy Profit Analysis' : 'نسخ تحليل صافي الربح'}</span>
-                </>
+            <div className="space-y-2.5">
+              <textarea
+                rows={2}
+                maxLength={1000}
+                value={profitNotes}
+                onChange={(e) => setProfitNotes(e.target.value)}
+                placeholder={isEn ? 'Internal notes for saving (optional)...' : 'ملاحظات داخلية للعملية قبل الحفظ (اختياري)...'}
+                className="w-full px-3 py-2 bg-[#07131F] border border-white/15 rounded-md text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#FB923C]"
+              />
+
+              <button
+                type="button"
+                disabled={savingProfit}
+                onClick={async () => {
+                  const ok = await onSaveProfitRecord(
+                    {
+                      title:
+                        toEnglishDigits(profit.title.trim()) ||
+                        (isEn
+                          ? `Profit Calc ${new Date().toISOString().slice(0, 10)}`
+                          : `عملية ربح ${new Date().toISOString().slice(0, 10)}`),
+                      currency: profit.currency,
+                      revenue: safeNum(profit.revenue),
+                      discount: safeNum(profit.discount),
+                      goodsCost: safeNum(profit.goodsCost),
+                      shippingCost: safeNum(profit.shippingCost),
+                      warehouseQaCost: safeNum(profit.warehouseQaCost),
+                      operationsCost: safeNum(profit.operationsCost),
+                      commissionsCost: safeNum(profit.commissionsCost),
+                      taxPct: Math.min(100, safeNum(profit.taxPct)),
+                      contingencyPct: Math.min(100, safeNum(profit.contingencyPct)),
+                      netRevenue: Number(profitSummary.netRevenue.toFixed(2)),
+                      totalCost: Number(profitSummary.totalCost.toFixed(2)),
+                      grossProfit: Number(profitSummary.grossProfit.toFixed(2)),
+                      netProfit: Number(profitSummary.netProfit.toFixed(2)),
+                      netMarginPct: Number(profitSummary.netMarginPct.toFixed(2)),
+                      roiPct: Number(profitSummary.roiPct.toFixed(2)),
+                      breakEven: Number(profitSummary.breakEven.toFixed(2)),
+                      enableSplit: profit.enableSplit,
+                      reservePct: Math.min(100, safeNum(profit.reservePct)),
+                      supervisorPct: Math.min(100, safeNum(profit.supervisorPct)),
+                      partnerPct: Math.min(100, safeNum(profit.partnerPct)),
+                      notes: toEnglishDigits(profitNotes.trim()).slice(0, 1000),
+                    },
+                    editingProfitId
+                  );
+                  if (ok) {
+                    setEditingProfitId(null);
+                  }
+                }}
+                className="w-full h-10 inline-flex items-center justify-center gap-2 text-xs font-semibold text-white bg-[#15803D] hover:bg-[#166534] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
+              >
+                <Save className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {savingProfit
+                    ? isEn
+                      ? 'Saving...'
+                      : 'جارٍ الحفظ...'
+                    : editingProfitId
+                      ? isEn
+                        ? 'Update Saved Calculation'
+                        : 'تحديث العملية والنتائج المحفوظة'
+                      : isEn
+                        ? 'Save Operation & Results'
+                        : 'حفظ العملية والنتائج'}
+                </span>
+              </button>
+
+              {editingProfitId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingProfitId(null);
+                    setProfitNotes('');
+                  }}
+                  className="w-full h-8 text-[11px] font-medium text-slate-300 hover:text-white border border-white/15 rounded-md cursor-pointer"
+                >
+                  {isEn ? 'Cancel Editing (Save as New)' : 'إلغاء التعديل (للحفظ كعملية جديدة)'}
+                </button>
               )}
-            </button>
+
+              <button
+                type="button"
+                disabled={issuingInvoice}
+                onClick={() => {
+                  const netRev = Number(
+                    profitSummary.netRevenue.toFixed(profit.currency === 'YER' ? 0 : 2)
+                  );
+                  const netProf = Number(
+                    profitSummary.netProfit.toFixed(profit.currency === 'YER' ? 0 : 2)
+                  );
+                  void onIssueInvoice({
+                    sourceType: 'profit',
+                    clientName:
+                      toEnglishDigits(profit.title.trim()) ||
+                      (isEn ? 'Valued Client' : 'عميل شركة سُبُل'),
+                    contact: '',
+                    location: isEn
+                      ? 'Al Mukalla, Hadhramaut, Yemen'
+                      : 'اليمن - حضرموت - المكلا',
+                    currency: profit.currency,
+                    budget: formatMoney(netRev, profit.currency),
+                    totalAmount: netRev,
+                    netProfitAmount: netProf,
+                    details: toEnglishDigits(profitSummaryText).slice(0, 3000),
+                    serviceTitles: [
+                      toEnglishDigits(profit.title.trim()) ||
+                        (isEn ? 'Logistics & Supply Contract' : 'عقد توريد وخدمات لوجستية'),
+                    ],
+                    adminNote: isEn
+                      ? `Net Profit: ${formatMoney(netProf, profit.currency, true)} | Margin: ${profitSummary.netMarginPct.toFixed(1)}%`
+                      : `صافي الربح: ${formatMoney(netProf, profit.currency, true)} | الهامش: ${profitSummary.netMarginPct.toFixed(1)}%`,
+                  });
+                }}
+                className="w-full h-10 inline-flex items-center justify-center gap-2 text-xs font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
+              >
+                <FileText className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {issuingInvoice
+                    ? isEn
+                      ? 'Issuing...'
+                      : 'جارٍ إصدار الفاتورة...'
+                    : isEn
+                      ? 'Issue & Save Official Invoice'
+                      : 'إصدار وحفظ فاتورة رسمية'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => copyText('profit', profitSummaryText)}
+                className="w-full h-9 inline-flex items-center justify-center gap-2 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 rounded-md transition-colors cursor-pointer"
+              >
+                {copiedKey === 'profit' ? (
+                  <>
+                    <Check className="w-4 h-4" aria-hidden="true" />
+                    <span>{isEn ? 'Summary Copied' : 'تم نسخ التحليل المالي'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" aria-hidden="true" />
+                    <span>{isEn ? 'Copy Profit Analysis' : 'نسخ تحليل صافي الربح'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Saved Net Profit Operations Table (Full CRUD) */}
+          <div className="lg:col-span-12 bg-white dark:bg-[#0D1E30] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-[#0B1B2B] dark:text-white">
+                  {isEn ? 'Saved Net Profit Operations' : 'العمليات والنتائج المحفوظة (صافي الربح)'}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                  {savedProfitRecords.length}{' '}
+                  {isEn ? 'saved records in database' : 'عملية محفوظة في قاعدة البيانات'}
+                </p>
+              </div>
+            </div>
+
+            {savedProfitRecords.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                {isEn
+                  ? 'No saved calculations yet. Click "Save Operation & Results" above to keep your results.'
+                  : 'لا توجد عمليات محفوظة بعد. استخدم زر «حفظ العملية والنتائج» أعلاه للاحتفاظ بالبيانات والنتائج.'}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className={`w-full text-sm ${isEn ? 'text-left' : 'text-right'}`}>
+                  <thead className="bg-slate-50 dark:bg-[#0B1B2B] border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <tr>
+                      <th className="py-3 px-4 whitespace-nowrap">{isEn ? 'Operation' : 'العملية / العقد'}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{isEn ? 'Net Revenue' : 'صافي الإيراد'}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{isEn ? 'Total Cost' : 'إجمالي التكلفة'}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{isEn ? 'Net Profit' : 'صافي الربح'}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{isEn ? 'Margin' : 'الهامش'}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{isEn ? 'Date' : 'التاريخ'}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{isEn ? 'Actions' : 'إجراءات'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {savedProfitRecords.map((rec) => {
+                      const isEditing = editingProfitId === rec.id;
+                      const dateStr = rec.updatedAt?.toDate
+                        ? rec.updatedAt.toDate().toISOString().slice(0, 10)
+                        : rec.createdAt?.toDate
+                          ? rec.createdAt.toDate().toISOString().slice(0, 10)
+                          : '—';
+                      return (
+                        <tr
+                          key={rec.id}
+                          className={
+                            isEditing
+                              ? 'bg-[#FFF7ED] dark:bg-[#271509]'
+                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                          }
+                        >
+                          <td className="py-3 px-4 font-semibold text-[#0B1B2B] dark:text-white">
+                            <div>{rec.title}</div>
+                            {rec.notes && (
+                              <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate max-w-[220px]">
+                                {rec.notes}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 tabular-nums whitespace-nowrap text-slate-700 dark:text-slate-300">
+                            {formatMoney(rec.netRevenue, rec.currency)}
+                          </td>
+                          <td className="py-3 px-4 tabular-nums whitespace-nowrap text-slate-700 dark:text-slate-300">
+                            {formatMoney(rec.totalCost, rec.currency)}
+                          </td>
+                          <td
+                            className={`py-3 px-4 font-bold tabular-nums whitespace-nowrap ${
+                              rec.netProfit >= 0
+                                ? 'text-[#15803D] dark:text-[#86EFAC]'
+                                : 'text-[#B83220] dark:text-[#FCA5A5]'
+                            }`}
+                          >
+                            {formatMoney(rec.netProfit, rec.currency, true)}
+                          </td>
+                          <td className="py-3 px-4 tabular-nums whitespace-nowrap text-slate-600 dark:text-slate-300">
+                            {rec.netMarginPct.toFixed(1)}%
+                          </td>
+                          <td className="py-3 px-4 tabular-nums whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+                            {dateStr}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingProfitId(rec.id);
+                                  setCurrency(rec.currency);
+                                  setProfitNotes(rec.notes);
+                                  setProfit({
+                                    currency: rec.currency,
+                                    title: rec.title,
+                                    revenue: rec.revenue,
+                                    goodsCost: rec.goodsCost,
+                                    shippingCost: rec.shippingCost,
+                                    warehouseQaCost: rec.warehouseQaCost,
+                                    operationsCost: rec.operationsCost,
+                                    commissionsCost: rec.commissionsCost,
+                                    discount: rec.discount,
+                                    taxPct: rec.taxPct,
+                                    contingencyPct: rec.contingencyPct,
+                                    enableSplit: rec.enableSplit,
+                                    reservePct: rec.reservePct,
+                                    supervisorPct: rec.supervisorPct,
+                                    partnerPct: rec.partnerPct,
+                                  });
+                                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#0B1B2B] dark:text-white border border-slate-300 dark:border-slate-700 hover:border-[#C2410C] rounded cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" aria-hidden="true" />
+                                <span>{isEn ? 'Edit' : 'تعديل'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void onIssueInvoice({
+                                    sourceType: 'profit',
+                                    clientName: rec.title,
+                                    contact: '',
+                                    location: isEn
+                                      ? 'Al Mukalla, Hadhramaut, Yemen'
+                                      : 'اليمن - حضرموت - المكلا',
+                                    currency: rec.currency,
+                                    budget: formatMoney(rec.netRevenue, rec.currency),
+                                    totalAmount: rec.netRevenue,
+                                    netProfitAmount: rec.netProfit,
+                                    details:
+                                      rec.notes ||
+                                      `${isEn ? 'Operation' : 'عملية'}: ${rec.title} | ${isEn ? 'Net Revenue' : 'صافي الإيراد'}: ${formatMoney(rec.netRevenue, rec.currency)} | ${isEn ? 'Total Cost' : 'التكلفة'}: ${formatMoney(rec.totalCost, rec.currency)}`,
+                                    serviceTitles: [rec.title],
+                                    adminNote: `${isEn ? 'Net Profit' : 'صافي الربح'}: ${formatMoney(rec.netProfit, rec.currency, true)} (${rec.netMarginPct.toFixed(1)}%)`,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] border border-[#C2410C]/30 dark:border-[#FB923C]/40 hover:bg-[#FFF7ED] dark:hover:bg-[#271509] rounded cursor-pointer"
+                              >
+                                <FileText className="w-3 h-3" aria-hidden="true" />
+                                <span>{isEn ? 'Invoice' : 'فاتورة'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onRequestDeleteProfitRecord(rec)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#B83220] dark:text-[#FCA5A5] border border-[#EBC0B8] dark:border-[#7F1D1D] hover:bg-[#FDF3F1] dark:hover:bg-[#2F1513] rounded cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" aria-hidden="true" />
+                                <span>{isEn ? 'Delete' : 'حذف'}</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -55,8 +55,8 @@ export const HERO_SLIDES_EN: HeroSlide[] = [
     subtitle:
       'Periodic stock audits, pre-dispatch quality inspections, and digital custody registers ensuring full accountability from intake to field delivery.',
     highlight: 'Accurate inventory reconciliation and periodic digital reporting',
-    targetHref: '#calculator',
-    ctaLabel: 'Open Cost Estimator',
+    targetHref: '#rfq',
+    ctaLabel: 'Request Official Quote',
   },
 ];
 

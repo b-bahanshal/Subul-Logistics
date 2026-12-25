@@ -80,18 +80,6 @@ export default function Footer({ onNavigateHome, onNavigateRfq }: FooterProps) {
               </li>
               <li>
                 <a
-                  href="#calculator"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigateHome('calculator');
-                  }}
-                  className="hover:text-[#FB923C] transition-colors"
-                >
-                  {isEn ? 'Cost Estimator' : 'حاسبة التكاليف التقديرية'}
-                </a>
-              </li>
-              <li>
-                <a
                   href="#rfq"
                   onClick={(e) => {
                     e.preventDefault();

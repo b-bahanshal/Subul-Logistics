@@ -164,8 +164,8 @@ export default function LoginModal({ isOpen, onClose, onSuccess }: LoginModalPro
 
           <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center leading-relaxed">
             {isEn
-              ? 'Your account data is private and isolated. Public browsing and cost estimation do not require signing in.'
-              : 'بيانات حسابك محمية ومقصورة عليك فقط ولا تظهر للزوار أو الحسابات الأخرى. يمكنك تصفح الخدمات واستخدام حاسبة التكاليف دون تسجيل الدخول.'}
+              ? 'Your account data is private and isolated. Public service browsing does not require signing in.'
+              : 'بيانات حسابك محمية ومقصورة عليك فقط ولا تظهر للزوار أو الحسابات الأخرى. يمكنك تصفح الخدمات وتجهيز رسائل طلب الأسعار دون تسجيل الدخول.'}
           </p>
         </div>
       </div>

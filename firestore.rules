@@ -55,6 +55,18 @@ service cloud.firestore {
         (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 160));
     }
 
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    function isAnyNumber(val) {
+      return val is int || val is float;
+    }
+
+    function isPctNumber(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100;
+    }
+
     // Entity Validation Blueprints
     function isValidUserProfile(data) {
       return data.keys().hasAll([
@@ -150,6 +162,146 @@ service cloud.firestore {
       data.createdAt is timestamp;
     }
 
+    function isValidAdminProfitRecord(data) {
+      return data.keys().hasAll([
+        'title',
+        'currency',
+        'revenue',
+        'discount',
+        'goodsCost',
+        'shippingCost',
+        'warehouseQaCost',
+        'operationsCost',
+        'commissionsCost',
+        'taxPct',
+        'contingencyPct',
+        'netRevenue',
+        'totalCost',
+        'grossProfit',
+        'netProfit',
+        'netMarginPct',
+        'roiPct',
+        'breakEven',
+        'enableSplit',
+        'reservePct',
+        'supervisorPct',
+        'partnerPct',
+        'notes',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title',
+        'currency',
+        'revenue',
+        'discount',
+        'goodsCost',
+        'shippingCost',
+        'warehouseQaCost',
+        'operationsCost',
+        'commissionsCost',
+        'taxPct',
+        'contingencyPct',
+        'netRevenue',
+        'totalCost',
+        'grossProfit',
+        'netProfit',
+        'netMarginPct',
+        'roiPct',
+        'breakEven',
+        'enableSplit',
+        'reservePct',
+        'supervisorPct',
+        'partnerPct',
+        'notes',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+      data.currency in ['USD', 'SAR', 'YER'] &&
+      isNonNegNumber(data.revenue) &&
+      isNonNegNumber(data.discount) &&
+      isNonNegNumber(data.goodsCost) &&
+      isNonNegNumber(data.shippingCost) &&
+      isNonNegNumber(data.warehouseQaCost) &&
+      isNonNegNumber(data.operationsCost) &&
+      isNonNegNumber(data.commissionsCost) &&
+      isPctNumber(data.taxPct) &&
+      isPctNumber(data.contingencyPct) &&
+      isNonNegNumber(data.netRevenue) &&
+      isNonNegNumber(data.totalCost) &&
+      isAnyNumber(data.grossProfit) &&
+      isAnyNumber(data.netProfit) &&
+      isAnyNumber(data.netMarginPct) &&
+      isAnyNumber(data.roiPct) &&
+      isNonNegNumber(data.breakEven) &&
+      data.enableSplit is bool &&
+      isPctNumber(data.reservePct) &&
+      isPctNumber(data.supervisorPct) &&
+      isPctNumber(data.partnerPct) &&
+      data.notes is string && data.notes.size() <= 1000 &&
+      isValidEmailString(data.createdBy) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminInvoice(data) {
+      return data.keys().hasAll([
+        'refCode',
+        'issueDate',
+        'sourceType',
+        'clientName',
+        'contact',
+        'location',
+        'currency',
+        'budget',
+        'totalAmount',
+        'netProfitAmount',
+        'details',
+        'serviceTitles',
+        'adminNote',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'refCode',
+        'issueDate',
+        'sourceType',
+        'clientName',
+        'contact',
+        'location',
+        'currency',
+        'budget',
+        'totalAmount',
+        'netProfitAmount',
+        'details',
+        'serviceTitles',
+        'adminNote',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.refCode is string && data.refCode.size() >= 4 && data.refCode.size() <= 40 && data.refCode.matches('^[A-Z0-9\\-]+$') &&
+      data.issueDate is string && data.issueDate.size() >= 4 && data.issueDate.size() <= 20 &&
+      data.sourceType in ['pricing', 'profit', 'manual'] &&
+      data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 160 &&
+      data.contact is string && data.contact.size() <= 160 &&
+      data.location is string && data.location.size() <= 200 &&
+      data.currency in ['USD', 'SAR', 'YER'] &&
+      data.budget is string && data.budget.size() <= 80 &&
+      isNonNegNumber(data.totalAmount) &&
+      isAnyNumber(data.netProfitAmount) &&
+      data.details is string && data.details.size() >= 1 && data.details.size() <= 3000 &&
+      isValidServiceTitles(data.serviceTitles) &&
+      data.adminNote is string && data.adminNote.size() <= 1000 &&
+      isValidEmailString(data.createdBy) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
     // Read-only admin marker collection (never client-writable)
     match /admins/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -169,43 +321,47 @@ service cloud.firestore {
         incoming().email == emailId &&
         incoming().addedBy == request.auth.token.email &&
         incoming().createdAt == request.time;
-      allow update: if false;
+      allow update: if isValidEmailString(emailId) &&
+        isSuperAdmin() &&
+        isValidAdminEmailInvite(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().addedBy == existing().addedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['label']);
       allow delete: if isValidEmailString(emailId) && isSuperAdmin();
     }
 
-    // Private User Profiles (PII isolated to owner or admin)
+    // Private User Profiles (PII isolated to owner or admin; full CRUD for admin)
     match /userProfiles/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
 
       allow create: if isValidId(userId) &&
-        isOwner(userId) &&
         isValidUserProfile(incoming()) &&
-        incoming().uid == request.auth.uid &&
-        incoming().email == request.auth.token.email &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-
-      allow update: if isValidId(userId) &&
-        isValidUserProfile(incoming()) && (
+        incoming().updatedAt == request.time && (
           (isOwner(userId) &&
-            incoming().uid == existing().uid &&
-            incoming().email == existing().email &&
-            incoming().createdAt == existing().createdAt &&
-            incoming().updatedAt == request.time &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'phone', 'updatedAt'])) ||
-          (isAdmin() &&
-            incoming().uid == existing().uid &&
-            incoming().email == existing().email &&
-            incoming().createdAt == existing().createdAt &&
-            incoming().updatedAt == request.time &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'phone', 'updatedAt']))
+            incoming().uid == request.auth.uid &&
+            incoming().email == request.auth.token.email) ||
+          (isAdmin() && incoming().uid == userId)
         );
 
-      allow delete: if false;
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isOwner(userId) &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'phone', 'updatedAt'])) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'phone', 'email', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
     }
 
-    // RFQ Requests (Client creates & reads own; Admin reviews all & updates status/note)
+    // RFQ Requests (Client creates & reads own; Admin has full CRUD)
     match /rfqRequests/{rfqId} {
       allow get: if isValidId(rfqId) && (
         (isVerifiedUser() && existing().ownerId == request.auth.uid) ||
@@ -219,32 +375,28 @@ service cloud.firestore {
         isValidRfqRequest(incoming()) &&
         incoming().ownerId == request.auth.uid &&
         incoming().ownerEmail == request.auth.token.email &&
-        incoming().status == 'submitted' &&
-        incoming().adminNote == '' &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time && (
+          (incoming().status == 'submitted' && incoming().adminNote == '') ||
+          isAdmin()
+        );
 
       allow update: if isValidId(rfqId) &&
-        isValidRfqRequest(incoming()) && (
-          // Tier 1: Admin can update status and adminNote (with override on terminal state)
+        isValidRfqRequest(incoming()) &&
+        incoming().refCode == existing().refCode &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().ownerEmail == existing().ownerEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin can edit all non-immutable fields
           (isAdmin() &&
-            incoming().refCode == existing().refCode &&
-            incoming().ownerId == existing().ownerId &&
-            incoming().ownerEmail == existing().ownerEmail &&
-            incoming().createdAt == existing().createdAt &&
-            incoming().updatedAt == request.time &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt'])) ||
-          // Tier 2: Owner can amend request details ONLY while still 'submitted' (terminal states locked)
+            incoming().diff(existing()).affectedKeys().hasOnly(['clientName', 'contact', 'location', 'budget', 'details', 'serviceTitles', 'status', 'adminNote', 'updatedAt'])) ||
+          // Tier 2: Owner can amend request details ONLY while still 'submitted'
           (isVerifiedUser() &&
             existing().ownerId == request.auth.uid &&
             existing().status == 'submitted' &&
-            incoming().refCode == existing().refCode &&
-            incoming().ownerId == existing().ownerId &&
-            incoming().ownerEmail == existing().ownerEmail &&
             incoming().status == existing().status &&
             incoming().adminNote == existing().adminNote &&
-            incoming().createdAt == existing().createdAt &&
-            incoming().updatedAt == request.time &&
             incoming().diff(existing()).affectedKeys().hasOnly(['clientName', 'contact', 'location', 'budget', 'details', 'serviceTitles', 'updatedAt']))
         );
 
@@ -252,6 +404,45 @@ service cloud.firestore {
         (isVerifiedUser() && existing().ownerId == request.auth.uid && existing().status == 'submitted') ||
         isAdmin()
       );
+    }
+
+    // Admin Saved Net Profit Records (strictly admin-only CRUD)
+    match /adminProfitRecords/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(recordId) &&
+        isAdmin() &&
+        isValidAdminProfitRecord(incoming()) &&
+        incoming().createdBy == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(recordId) &&
+        isAdmin() &&
+        isValidAdminProfitRecord(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    // Admin Issued & Saved Official Invoices (strictly admin-only CRUD)
+    match /adminInvoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(invoiceId) &&
+        isAdmin() &&
+        isValidAdminInvoice(incoming()) &&
+        incoming().createdBy == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(invoiceId) &&
+        isAdmin() &&
+        isValidAdminInvoice(incoming()) &&
+        incoming().refCode == existing().refCode &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(invoiceId) && isAdmin();
     }
   }
 }

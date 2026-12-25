@@ -11,14 +11,12 @@ import OfficialInvoiceModal, {
   formatInvoiceRefCode,
   type InvoiceData,
 } from './OfficialInvoiceModal';
+import { toEnglishDigits } from '../utils/numerals';
 
 interface RfqSectionProps {
   selectedServiceIds: string[];
   onToggleService: (serviceId: string) => void;
   onClearServices: () => void;
-  estimateNote: string;
-  estimateBudget: string;
-  onConsumeEstimate?: () => void;
   onOpenLogin: () => void;
   onOpenPortal: () => void;
   onRequestSaved: () => void;
@@ -36,9 +34,6 @@ export default function RfqSection({
   selectedServiceIds,
   onToggleService,
   onClearServices,
-  estimateNote,
-  estimateBudget,
-  onConsumeEstimate,
   onOpenLogin,
   onOpenPortal,
   onRequestSaved,
@@ -79,24 +74,6 @@ export default function RfqSection({
     setClientName((prev) => prev || profile.organization || profile.displayName || '');
     setContact((prev) => prev || profile.phone || profile.email || '');
   }, [profile]);
-
-  // Apply estimator transfer cleanly inside an effect and consume it so it never duplicates
-  useEffect(() => {
-    if (!estimateNote && !estimateBudget) return;
-    if (estimateNote) {
-      setDetails((prev) => {
-        if (prev.includes(estimateNote)) return prev;
-        return prev.trim() ? `${prev}\n\n${estimateNote}` : estimateNote;
-      });
-    }
-    if (estimateBudget) {
-      setBudget(estimateBudget);
-    }
-    setSubmittedRef(null);
-    setSavedToAccount(false);
-    setSaveFailedDraft(false);
-    onConsumeEstimate?.();
-  }, [estimateNote, estimateBudget, onConsumeEstimate]);
 
   const selectedServices = useMemo(
     () => serviceList.filter((s) => selectedServiceIds.includes(s.id)),
@@ -221,11 +198,11 @@ export default function RfqSection({
     e.preventDefault();
     if (submitting || savedToAccount) return;
 
-    const safeClientName = clientName.trim().slice(0, 160);
-    const safeContact = contact.trim().slice(0, 160);
-    const safeLocation = (location.trim() || company.location).slice(0, 200);
-    const safeBudget = budget.trim().slice(0, 80);
-    const safeDetails = details.trim().slice(0, 3000);
+    const safeClientName = toEnglishDigits(clientName.trim()).slice(0, 160);
+    const safeContact = toEnglishDigits(contact.trim()).slice(0, 160);
+    const safeLocation = toEnglishDigits(location.trim() || company.location).slice(0, 200);
+    const safeBudget = toEnglishDigits(budget.trim()).slice(0, 80);
+    const safeDetails = toEnglishDigits(details.trim()).slice(0, 3000);
 
     if (!safeClientName) {
       setErrorMessage(

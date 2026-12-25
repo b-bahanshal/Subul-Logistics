@@ -4,7 +4,11 @@ import { METHODOLOGY_STEPS } from '../data/subulData';
 import { METHODOLOGY_STEPS_EN } from '../data/translations';
 import { usePreferences } from '../context/PreferencesContext';
 
-export default function MethodologySection() {
+interface MethodologySectionProps {
+  onNavigateRfq: () => void;
+}
+
+export default function MethodologySection({ onNavigateRfq }: MethodologySectionProps) {
   const { isEn } = usePreferences();
   const [activeStepIndex, setActiveStepIndex] = useState(0);
 
@@ -35,13 +39,14 @@ export default function MethodologySection() {
             </p>
           </div>
 
-          <a
-            href="#calculator"
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#FB923C] hover:text-white transition-colors whitespace-nowrap shrink-0"
+          <button
+            type="button"
+            onClick={onNavigateRfq}
+            className="inline-flex items-center gap-2 text-sm font-medium text-[#FB923C] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span>{isEn ? 'Open Cost Estimator' : 'انتقل إلى حاسبة التكاليف التقديرية'}</span>
+            <span>{isEn ? 'Request Official Quote' : 'انتقل إلى طلب عرض السعر الرسمي'}</span>
             <ActionArrow className="w-4 h-4" aria-hidden="true" />
-          </a>
+          </button>
         </div>
 
         <div className="mt-10 grid grid-cols-1 md:grid-cols-5 border-t border-white/15 md:border-t-0">

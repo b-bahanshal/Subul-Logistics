@@ -14,6 +14,7 @@ import {
 import { COMPANY_INFO } from '../data/subulData';
 import { usePreferences } from '../context/PreferencesContext';
 import subulLogoImg from '../assets/images/subul_logo.png';
+import { toEnglishDigits } from '../utils/numerals';
 
 export interface InvoiceData {
   refCode: string;
@@ -140,12 +141,20 @@ export default function OfficialInvoiceModal({
       ? invoice.serviceTitles
       : ['طلب توريد وخدمات لوجستية حسب المواصفات المرفقة'];
 
-  const detailsParagraph = invoice.details?.trim()
-    ? invoice.details.trim()
-    : `طلب توريد وتنفيذ الخدمات المحددة (${lineItems.join(' + ')}) وفق معايير الجودة المعتمدة QA.`;
+  const detailsParagraph = toEnglishDigits(
+    invoice.details?.trim()
+      ? invoice.details.trim()
+      : `طلب توريد وتنفيذ الخدمات المحددة (${lineItems.join(' + ')}) وفق معايير الجودة المعتمدة QA.`
+  );
 
-  const budgetText = invoice.budget?.trim() || 'حسب العرض الفني والمالي';
-  const safeFileRef = (invoice.refCode || 'invoice').replace(/[^A-Za-z0-9_-]/g, '');
+  const budgetText = toEnglishDigits(invoice.budget?.trim() || 'حسب العرض الفني والمالي');
+  const displayRef = toEnglishDigits(invoice.refCode);
+  const displayDate = toEnglishDigits(invoice.issueDate);
+  const displayClient = toEnglishDigits(invoice.clientName);
+  const displayLocation = toEnglishDigits(invoice.location);
+  const displayContact = toEnglishDigits(invoice.contact);
+  const displayAdminNote = invoice.adminNote?.trim() ? toEnglishDigits(invoice.adminNote.trim()) : '';
+  const safeFileRef = (displayRef || 'invoice').replace(/[^A-Za-z0-9_-]/g, '');
 
   const captureInvoicePng = async (): Promise<string> => {
     const node = invoiceSheetRef.current;
@@ -293,7 +302,7 @@ export default function OfficialInvoiceModal({
               className="text-xs font-semibold text-[#FB923C] tabular-nums whitespace-nowrap"
               dir="ltr"
             >
-              {invoice.refCode}
+              {displayRef}
             </span>
           </div>
 
@@ -464,12 +473,12 @@ export default function OfficialInvoiceModal({
               <div className="flex flex-wrap items-baseline gap-1.5">
                 <span className="font-bold text-[#0B1B2B]">رقم الفاتورة / المرجع:</span>
                 <span className="font-bold text-[#0B1B2B] tabular-nums" dir="ltr">
-                  {invoice.refCode}
+                  {displayRef}
                 </span>
               </div>
               <div className="flex flex-wrap items-baseline gap-1.5">
                 <span className="font-bold text-[#0B1B2B]">الجهة المستفيدة / العميل:</span>
-                <span className="font-semibold text-slate-800">{invoice.clientName}</span>
+                <span className="font-semibold text-slate-800">{displayClient}</span>
               </div>
             </div>
 
@@ -477,17 +486,17 @@ export default function OfficialInvoiceModal({
               <div className="flex flex-wrap items-baseline gap-1.5 sm:justify-end">
                 <span className="font-bold text-[#0B1B2B]">تاريخ الإصدار:</span>
                 <span className="font-semibold text-slate-800 tabular-nums" dir="ltr">
-                  {invoice.issueDate}
+                  {displayDate}
                 </span>
               </div>
               <div className="flex flex-wrap items-baseline gap-1.5 sm:justify-end">
                 <span className="font-bold text-[#0B1B2B]">الموقع:</span>
-                <span className="font-semibold text-slate-800">{invoice.location}</span>
+                <span className="font-semibold text-slate-800">{displayLocation}</span>
               </div>
               <div className="flex flex-wrap items-baseline gap-1.5 sm:justify-end">
                 <span className="font-bold text-[#0B1B2B]">أرقام التواصل:</span>
                 <span className="font-semibold text-slate-800 tabular-nums" dir="ltr">
-                  {invoice.contact}
+                  {displayContact}
                 </span>
               </div>
             </div>
@@ -550,10 +559,10 @@ export default function OfficialInvoiceModal({
             </p>
           </div>
 
-          {invoice.adminNote?.trim() && (
+          {displayAdminNote && (
             <div className="bg-[#F8FAFC] border border-[#CBD5E1] rounded-sm px-4 sm:px-5 py-3 mb-6 text-xs sm:text-[13px]">
               <strong className="text-[#C2410C]">رد / ملاحظة إدارة شركة سُبُل: </strong>
-              <span className="text-slate-800 whitespace-pre-wrap">{invoice.adminNote}</span>
+              <span className="text-slate-800 whitespace-pre-wrap">{displayAdminNote}</span>
             </div>
           )}
 

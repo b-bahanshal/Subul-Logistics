@@ -34,13 +34,11 @@ export default function Header({
     ? [
         { sectionId: 'services', label: 'Services' },
         { sectionId: 'methodology', label: 'Process' },
-        { sectionId: 'calculator', label: 'Estimator' },
         { sectionId: 'contact', label: 'Contact' },
       ]
     : [
         { sectionId: 'services', label: 'الخدمات' },
         { sectionId: 'methodology', label: 'منهجية العمل' },
-        { sectionId: 'calculator', label: 'الحاسبة التقديرية' },
         { sectionId: 'contact', label: 'تواصل معنا' },
       ];
 

@@ -4,14 +4,12 @@ import Header from './components/Header';
 import HeroBanner from './components/HeroBanner';
 import ServicesSection from './components/ServicesSection';
 import MethodologySection from './components/MethodologySection';
-import CostCalculator, { type EstimateTransferPayload } from './components/CostCalculator';
 import RfqPage from './components/RfqPage';
 import Footer from './components/Footer';
 import LoginModal from './components/LoginModal';
 import ClientPortalModal from './components/ClientPortalModal';
 import { AuthProvider } from './context/AuthContext';
 import { PreferencesProvider, usePreferences } from './context/PreferencesContext';
-import type { CurrencyCode } from './data/subulData';
 
 type AppPage = 'home' | 'rfq';
 
@@ -26,9 +24,6 @@ function SubulAppShell() {
   const { isEn } = usePreferences();
   const [currentPage, setCurrentPage] = useState<AppPage>(getInitialPage);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
-  const [currency, setCurrency] = useState<CurrencyCode>('USD');
-  const [estimateNote, setEstimateNote] = useState('');
-  const [estimateBudget, setEstimateBudget] = useState('');
   const [loginOpen, setLoginOpen] = useState(false);
   const [portalOpen, setPortalOpen] = useState(false);
   const [portalRefreshToken, setPortalRefreshToken] = useState(0);
@@ -107,17 +102,6 @@ function SubulAppShell() {
     [currentPage, scrollToSection]
   );
 
-  const handleApplyEstimate = (payload: EstimateTransferPayload) => {
-    setEstimateNote(payload.summaryText);
-    setEstimateBudget(payload.budgetDisplay);
-    navigateToRfqPage();
-  };
-
-  const handleConsumeEstimate = useCallback(() => {
-    setEstimateNote('');
-    setEstimateBudget('');
-  }, []);
-
   const ActionArrow = isEn ? ArrowRight : ArrowLeft;
 
   return (
@@ -137,9 +121,6 @@ function SubulAppShell() {
             selectedServiceIds={selectedServiceIds}
             onToggleService={handleToggleService}
             onClearServices={handleClearServices}
-            estimateNote={estimateNote}
-            estimateBudget={estimateBudget}
-            onConsumeEstimate={handleConsumeEstimate}
             onOpenLogin={() => setLoginOpen(true)}
             onOpenPortal={() => setPortalOpen(true)}
             onRequestSaved={() => setPortalRefreshToken((t) => t + 1)}
@@ -155,13 +136,7 @@ function SubulAppShell() {
               onNavigateRfq={navigateToRfqPage}
             />
 
-            <MethodologySection />
-
-            <CostCalculator
-              currency={currency}
-              onChangeCurrency={setCurrency}
-              onApplyEstimate={handleApplyEstimate}
-            />
+            <MethodologySection onNavigateRfq={navigateToRfqPage} />
 
             {/* Formal Conversion Band directing to Dedicated RFQ Page */}
             <section className="w-full py-14 sm:py-16 bg-[#FFF7ED] dark:bg-[#17110C] border-b border-[#FED7AA] dark:border-[#7C2D12]/60 transition-colors">
